@@ -84,17 +84,78 @@ class DEM:
 
 
 # ---------------------------------------------------------------- Overpass
-OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"]
+OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter",
+            "https://maps.mail.ru/osm/tools/overpass/api/interpreter", "https://overpass.kumi.systems/api/interpreter"]
 
 
-def overpass(q):
-    for ep in OVERPASS * 2:
-        try:
-            return json.loads(get(ep, data=urllib.parse.urlencode({"data": q}).encode(), tries=2))["elements"]
-        except Exception as e:  # noqa
-            print("  overpass endpoint failed", ep, repr(e)[:100])
-            time.sleep(20)
+def overpass(q, rounds=3):
+    for rnd in range(rounds):
+        for ep in OVERPASS:
+            try:
+                raw = get(ep, data=urllib.parse.urlencode({"data": q}).encode(), tries=1, timeout=300)
+                return json.loads(raw)["elements"]
+            except Exception as e:  # noqa
+                print("  overpass endpoint failed", ep, repr(e)[:90], flush=True)
+                time.sleep(10)
+        time.sleep(45 * (rnd + 1))
     raise RuntimeError("overpass failed")
+
+
+POI_BITS = [("port", 1), ("power", 2), ("water", 4), ("hospital", 8), ("tourism", 16)]
+
+
+def osm_chunk(coords):
+    """buildings / major roads / facilities / protection around a polyline -> compact lists"""
+    out = {"b": [], "r": [], "p": [], "pr": []}
+    qb = f'[out:json][timeout:280];(way["building"](around:700,{coords});relation["building"](around:700,{coords}););out center qt;'
+    qo = f"""[out:json][timeout:280];
+way["highway"~"^(motorway|trunk|primary|secondary|tertiary)$"](around:700,{coords});out geom qt;
+(nwr["landuse"="port"](around:1200,{coords});nwr["harbour"](around:1200,{coords});nwr["leisure"="marina"](around:1200,{coords});
+ nwr["power"="plant"](around:1200,{coords});nwr["man_made"~"^(water_works|wastewater_plant|desalination_plant)$"](around:1200,{coords});
+ nwr["amenity"="hospital"](around:1200,{coords});nwr["tourism"~"^(hotel|resort)$"](around:1200,{coords}););out center qt;
+way["man_made"~"^(groyne|breakwater|dyke)$"](around:1000,{coords});out center qt;"""
+    for e in overpass(qb):
+        c = e.get("center")
+        if c:
+            out["b"].append([round(c["lon"], 6), round(c["lat"], 6)])
+    for e in overpass(qo):
+        tg = e.get("tags", {})
+        c = e.get("center") or ({"lat": e["lat"], "lon": e["lon"]} if "lat" in e else None)
+        if "highway" in tg and "geometry" in e:
+            g = e["geometry"]
+            for p, q in zip(g[:-1], g[1:]):
+                out["r"].append([round(p["lon"], 6), round(p["lat"], 6), round(q["lon"], 6), round(q["lat"], 6)])
+        elif tg.get("man_made") in ("groyne", "breakwater", "dyke") and c:
+            out["pr"].append([round(c["lon"], 6), round(c["lat"], 6)])
+        elif c:
+            kind = ("port" if tg.get("landuse") == "port" or "harbour" in tg or tg.get("leisure") == "marina" else
+                    "power" if tg.get("power") == "plant" else
+                    "water" if tg.get("man_made") else
+                    "hospital" if tg.get("amenity") == "hospital" else "tourism")
+            out["p"].append([round(c["lon"], 6), round(c["lat"], 6), dict(POI_BITS)[kind]])
+    return out
+
+
+def osm_cached(key, pts):
+    """cache per chunk in data/osm_cache so re-runs resume; split the chunk in halves if it keeps failing"""
+    os.makedirs("data/osm_cache", exist_ok=True)
+    fn = f"data/osm_cache/{key}.json"
+    if os.path.exists(fn):
+        return json.load(open(fn))
+    def go(p, depth):
+        coords = ",".join(f"{la:.5f},{lo:.5f}" for lo, la in p)
+        try:
+            return osm_chunk(coords)
+        except Exception as e:  # noqa
+            if depth >= 2 or len(p) < 6:
+                raise
+            print("  splitting chunk", key, "depth", depth + 1, flush=True)
+            h = len(p) // 2
+            a, b = go(p[: h + 1], depth + 1), go(p[h:], depth + 1)
+            return {k: a[k] + b[k] for k in a}
+    res = go(pts, 0)
+    json.dump(res, open(fn, "w"), separators=(",", ":"))
+    return res
 
 
 def seg_dist(px, py, ax, ay, bx, by):
@@ -192,66 +253,51 @@ def main():
     print("  DEM transects done", round(time.time() - t0), "s", flush=True)
 
     # OpenStreetMap exposure, in longitude chunks along the coast
-    nb200 = np.zeros(n, int); nb500 = np.zeros(n, int)
+    nb200 = np.full(n, -1); nb500 = np.full(n, -1)
     dbuild = np.full(n, 9999.0); droad = np.full(n, 9999.0)
     pois = np.zeros(n, int); prot = np.zeros(n, int)
-    POI_BITS = [("port", 1), ("power", 2), ("water", 4), ("hospital", 8), ("tourism", 16)]
     edges = np.arange(BB[0], BB[2] + 0.5, 0.5)
+    failed = []
     for c0, c1 in zip(edges[:-1], edges[1:]):
         idx = np.where((HLON >= c0) & (HLON < c1))[0]
         if not len(idx):
             continue
         sel = idx[:: max(1, len(idx) // 120)]
-        coords = ",".join(f"{HLAT[i]:.5f},{HLON[i]:.5f}" for i in sel)
-        q = f"""[out:json][timeout:240];
-(way["building"](around:700,{coords});relation["building"](around:700,{coords}););out center qt;
-way["highway"~"^(motorway|trunk|primary|secondary|tertiary)$"](around:700,{coords});out geom qt;
-(nwr["landuse"="port"](around:1200,{coords});nwr["harbour"](around:1200,{coords});nwr["leisure"="marina"](around:1200,{coords});
- nwr["power"="plant"](around:1200,{coords});nwr["man_made"~"^(water_works|wastewater_plant|desalination_plant)$"](around:1200,{coords});
- nwr["amenity"="hospital"](around:1200,{coords});nwr["tourism"~"^(hotel|resort)$"](around:1200,{coords}););out center qt;
-way["man_made"~"^(groyne|breakwater|dyke)$"](around:1000,{coords});out center qt;"""
-        els = overpass(q)
-        b_pts, r_seg, p_pts, pr_pts = [], [], [], []
-        for e in els:
-            tg = e.get("tags", {})
-            c = e.get("center") or ({"lat": e["lat"], "lon": e["lon"]} if "lat" in e else None)
-            if "building" in tg and c:
-                b_pts.append((c["lon"], c["lat"]))
-            elif "highway" in tg and "geometry" in e:
-                g = e["geometry"]
-                for a, b in zip(g[:-1], g[1:]):
-                    r_seg.append((a["lon"], a["lat"], b["lon"], b["lat"]))
-            elif tg.get("man_made") in ("groyne", "breakwater", "dyke") and c:
-                pr_pts.append((c["lon"], c["lat"]))
-            elif c:
-                kind = ("port" if tg.get("landuse") == "port" or "harbour" in tg or tg.get("leisure") == "marina" else
-                        "power" if tg.get("power") == "plant" else
-                        "water" if tg.get("man_made") else
-                        "hospital" if tg.get("amenity") == "hospital" else "tourism")
-                p_pts.append((c["lon"], c["lat"], dict(POI_BITS)[kind]))
+        try:
+            o = osm_cached(f"{c0:.2f}", [(float(HLON[i]), float(HLAT[i])) for i in sel])
+        except Exception as e:  # noqa
+            print("  OSM chunk FAILED, exposure unknown:", c0, repr(e)[:80], flush=True)
+            failed.append(round(float(c0), 2))
+            continue
         px, py = SX[idx], SY[idx]
         lx, ly = -NX[idx], -NY[idx]
-        if b_pts:
-            bx, by = xy([p[0] for p in b_pts], [p[1] for p in b_pts])
-            dx, dy = bx[None] - px[:, None], by[None] - py[:, None]
-            dist = np.hypot(dx, dy)
-            land = (dx * lx[:, None] + dy * ly[:, None]) > -20  # on the landward side
-            dl = np.where(land, dist, 1e9)
-            nb200[idx] = (dl <= 200).sum(1); nb500[idx] = (dl <= 500).sum(1)
-            dbuild[idx] = np.minimum(dbuild[idx], dl.min(1))
-        if r_seg:
-            r = np.array(r_seg)
+        nb200[idx] = 0; nb500[idx] = 0
+        if o["b"]:
+            b = np.array(o["b"])
+            bx, by = xy(b[:, 0], b[:, 1])
+            for k0 in range(0, len(idx), 200):  # memory-friendly blocks
+                kk = slice(k0, k0 + 200)
+                dx, dy = bx[None] - px[kk, None], by[None] - py[kk, None]
+                dist = np.hypot(dx, dy)
+                land = (dx * lx[kk, None] + dy * ly[kk, None]) > -20
+                dl = np.where(land, dist, 1e9)
+                ii = idx[kk]
+                nb200[ii] = (dl <= 200).sum(1); nb500[ii] = (dl <= 500).sum(1)
+                dbuild[ii] = np.minimum(dbuild[ii], dl.min(1))
+        if o["r"]:
+            r = np.array(o["r"])
             ax, ay = xy(r[:, 0], r[:, 1]); bx2, by2 = xy(r[:, 2], r[:, 3])
-            droad[idx] = np.minimum(droad[idx], seg_dist(px, py, ax, ay, bx2, by2).min(1))
-        for (plo, pla, bit) in p_pts:
+            for k0 in range(0, len(idx), 200):
+                kk = slice(k0, k0 + 200)
+                droad[idx[kk]] = np.minimum(droad[idx[kk]], seg_dist(px[kk], py[kk], ax, ay, bx2, by2).min(1))
+        for (plo, pla, bit) in o["p"]:
             qx, qy = xy(plo, pla)
             near = np.hypot(px - qx, py - qy) <= 1000
-            pois[idx[near]] |= bit
-        if pr_pts:
-            qx, qy = xy([p[0] for p in pr_pts], [p[1] for p in pr_pts])
+            pois[idx[near]] |= int(bit)
+        if o["pr"]:
+            q = np.array(o["pr"]); qx, qy = xy(q[:, 0], q[:, 1])
             prot[idx] = (np.hypot(px[:, None] - qx[None], py[:, None] - qy[None]) <= 800).sum(1)
-        print(f"  OSM {c0:.1f}-{c1:.1f}: segs {len(idx)} buildings {len(b_pts)} road segs {len(r_seg)} pois {len(p_pts)} protection {len(pr_pts)}", flush=True)
-        time.sleep(8)
+        print(f"  OSM {c0:.1f}-{c1:.1f}: segs {len(idx)} buildings {len(o['b'])} road segs {len(o['r'])} pois {len(o['p'])} protection {len(o['pr'])}", flush=True)
 
     SLON, SLAT = ll(SX, SY)
     beachw = np.minimum(dbuild, droad)
@@ -263,12 +309,12 @@ way["man_made"~"^(groyne|breakwater|dyke)$"](around:1000,{coords});out center qt
         rows.append([round(float(SLAT[i]), 5), round(float(SLON[i]), 5), int(round(bearing[i])),
                      f(crest[i]), int(dcrest[i]), f(low[i]), round(float(slope[i]), 3),
                      f(p.get("rate_time"), 2), f(p.get("sig_time"), 3), cert.get(p.get("certainty"), 0),
-                     int(nb200[i]), int(nb500[i]), int(min(dbuild[i], 9999)), int(min(droad[i], 9999)), int(min(beachw[i], 9999)),
+                     int(nb200[i]), int(nb500[i]), int(min(dbuild[i], 9999)), int(min(droad[i], 9999)), int(min(beachw[i], 9999)) if nb200[i] >= 0 else -1,
                      int(pois[i]), int(prot[i])])
     out = {"updated": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
            "fields": ["lat", "lon", "seaBearing", "crest_m", "crestDist_m", "backshoreLow_m", "slope", "rate_myr", "sig", "certGood",
                       "bld200", "bld500", "dBuild_m", "dRoad_m", "beachW_m", "poiBits", "protection"],
-           "poiBits": dict(POI_BITS),
+           "poiBits": dict(POI_BITS), "osmFailedChunks": failed,
            "sources": "DE Africa Coastlines v0.4.4 (hotspots 1 km, 2025 shoreline); Copernicus GLO-30 DEM; OpenStreetMap contributors (ODbL)",
            "seg": rows}
     os.makedirs("data", exist_ok=True)
@@ -276,7 +322,7 @@ way["man_made"~"^(groyne|breakwater|dyke)$"](around:1000,{coords});out center qt
         json.dump(out, fh, separators=(",", ":"))
     c = np.array([r[3] if r[3] is not None else np.nan for r in rows], float)
     print("DONE", n, "segments in", round(time.time() - t0), "s | crest median", np.nanmedian(c),
-          "| beachW median", np.median(beachw), "| bld200>0:", int((nb200 > 0).sum()))
+          "| beachW median", np.median(beachw), "| bld200>0:", int((nb200 > 0).sum()), "| failed chunks:", failed)
 
 
 if __name__ == "__main__":
