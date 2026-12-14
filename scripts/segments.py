@@ -86,7 +86,8 @@ class DEM:
 # ---------------------------------------------------------------- OpenStreetMap (Geofabrik Egypt extract, read with pyosmium)
 POI_BITS = [("port", 1), ("power", 2), ("water", 4), ("hospital", 8), ("tourism", 16)]
 PBF_URL = "https://download.geofabrik.de/africa/egypt-latest.osm.pbf"
-ROADS = {"motorway", "trunk", "primary", "secondary", "tertiary", "motorway_link", "trunk_link", "primary_link"}
+ROADS = {"motorway", "trunk", "primary", "secondary", "tertiary", "motorway_link", "trunk_link", "primary_link",
+         "secondary_link", "tertiary_link", "residential", "unclassified", "living_street"}
 
 
 def osm_features(seg_lon, seg_lat, pad_cells=2, cell=0.01):
@@ -270,6 +271,7 @@ def main():
     P = np.array(o["p"]) if o["p"] else np.zeros((0, 3)); PR = np.array(o["pr"]) if o["pr"] else np.zeros((0, 2))
     bX, bY = xy(B[:, 0], B[:, 1]); rAX, rAY = xy(R[:, 0], R[:, 1]); rBX, rBY = xy(R[:, 2], R[:, 3])
     pX, pY = xy(P[:, 0], P[:, 1]); qX, qY = xy(PR[:, 0], PR[:, 1])
+    rminx, rmaxx = np.minimum(rAX, rBX), np.maximum(rAX, rBX)
     for i in range(n):
         px, py, lx, ly = SX[i], SY[i], -NX[i], -NY[i]
         m = (np.abs(bX - px) < 600) & (np.abs(bY - py) < 600)
@@ -278,7 +280,7 @@ def main():
             d = np.hypot(dx, dy); d = d[(dx * lx + dy * ly) > -20]
             if len(d):
                 nb200[i] = int((d <= 200).sum()); nb500[i] = int((d <= 500).sum()); dbuild[i] = float(d.min())
-        m = (np.minimum(rAX, rBX) - 1500 < px) & (np.maximum(rAX, rBX) + 1500 > px) & (np.minimum(rAY, rBY) - 1500 < py) & (np.maximum(rAY, rBY) + 1500 > py)
+        m = (rminx - 1500 < px) & (rmaxx + 1500 > px) & (np.minimum(rAY, rBY) - 1500 < py) & (np.maximum(rAY, rBY) + 1500 > py)
         if m.any():
             droad[i] = float(seg_dist(np.array([px]), np.array([py]), rAX[m], rAY[m], rBX[m], rBY[m]).min())
         m = np.hypot(pX - px, pY - py) <= 1000
