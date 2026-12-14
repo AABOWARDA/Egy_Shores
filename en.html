@@ -87,6 +87,14 @@ button.wc{min-height:34px;padding:0;border-radius:5px;font-weight:700;font-size:
 .src h3{font-size:16px;margin:16px 0 6px}.src p,.src li{font-size:14px}.src ul{padding-inline-start:18px;margin:4px 0}
 .src table{width:100%;border-collapse:collapse;font-size:13px}.src td,.src th{border-bottom:1px solid var(--line);padding:6px 4px;vertical-align:top;text-align:start}.src th{color:var(--mute);font-weight:600}
 .cf{display:block;font-size:9px;color:var(--mute);letter-spacing:1px}
+.nwcard{background:var(--navy2);border-radius:10px;padding:12px 14px;margin:8px 0}
+.nwcard .big{font:800 26px/1.2 "Cairo","Red Hat Display",sans-serif;display:block}
+.nwt{width:100%;border-collapse:collapse;font-size:13px}.nwt td,.nwt th{border-bottom:1px solid var(--line);padding:6px 4px;text-align:start;vertical-align:top}.nwt th{color:var(--mute);font-weight:600}
+.st{font-size:12px;border-radius:99px;padding:1px 8px;white-space:nowrap}
+.news{list-style:none;padding:0;margin:6px 0}.news li{padding:8px 0;border-bottom:1px solid var(--line)}
+.news a{color:var(--ink);text-decoration:none;font-weight:600}.news a:hover{text-decoration:underline}
+.tag{font-size:11px;border:1px solid var(--line);border-radius:99px;padding:1px 7px;color:var(--mute);margin-inline-end:6px}
+.qs a{display:inline-block;margin:3px;padding:5px 10px;border:1px solid var(--line);border-radius:99px;color:var(--ink);text-decoration:none;font-size:13px}
 .mi{background:none;border:0}
 .zlo .minor{display:none}
 .mk{position:relative;width:46px;height:46px}
@@ -101,9 +109,10 @@ button.wc{min-height:34px;padding:0;border-radius:5px;font-weight:700;font-size:
 <aside>
   <div class="tabs" role="tablist">
     <button role="tab" id="t-met" aria-selected="true">Met-ocean</button>
-    <button role="tab" id="t-hot" aria-selected="false">Erosion hotspots</button>
-    <button role="tab" id="t-img" aria-selected="false">Image view</button>
-    <button role="tab" id="t-src" aria-selected="false">Sources &amp; method</button>
+    <button role="tab" id="t-hot" aria-selected="false">Erosion</button>
+    <button role="tab" id="t-img" aria-selected="false">Image</button>
+    <button role="tab" id="t-nw" aria-selected="false">Nawat &amp; news</button>
+    <button role="tab" id="t-src" aria-selected="false">Sources</button>
   </div>
 
   <section class="panel on" id="p-met">
@@ -154,6 +163,19 @@ button.wc{min-height:34px;padding:0;border-radius:5px;font-weight:700;font-size:
     <h3 style="font-size:16px;margin-top:14px">High-res image at map centre</h3>
     <p id="esri" style="margin:4px 0">Zoom in to see the capture date.</p>
     <p class="note">The NDWI line is the instantaneous waterline on the image date (tide, waves and setup included). The DE Africa line is a yearly median shoreline corrected to 0 m above mean sea level. Tides are small on this coast, but a gap of a pixel or two (10–20 m) is not in itself evidence of erosion.</p>
+  </section>
+  <section class="panel" id="p-nw">
+    <h2 style="font-size:20px">Nawat (winter storms)</h2>
+    <div id="nwNext"></div>
+    <h3 style="font-size:16px;margin-top:14px">Nawat calendar, season <span id="nwSeason"></span></h3>
+    <div class="scroll"><table class="nwt" id="nwTable"></table></div>
+    <p class="note">Source: the traditional nawat table of the Alexandria Port Authority, as published by Egyptian newspapers. Dates are fixed every year and a nawa can come a few days early or late, so this is a climatological calendar, not a forecast. Nawa days are marked ◆ in the warnings table; the real check comes from the model forecast and the Egyptian Meteorological Authority.</p>
+    <h2 style="font-size:20px;margin-top:22px">Coastal and weather news</h2>
+    <div class="row"><label for="nwsF">Category</label><select id="nwsF"></select></div>
+    <p class="note" id="nwsUpd">Loading…</p>
+    <ul class="news" id="nws"></ul>
+    <p class="note" style="margin-top:10px">Live Google News searches:</p>
+    <div class="qs" id="nwsQ"></div>
   </section>
   <section class="panel src" id="p-src">
     <h2 style="font-size:20px">Data sources and accuracy</h2>
@@ -235,7 +257,7 @@ L.control.scale({imperial:false}).addTo(map);
 const zc=()=>map.getContainer().classList.toggle('zlo',map.getZoom()<8);map.on('zoomend',zc);zc();
 
 /* ---------- tabs ---------- */
-const tabs=['met','hot','img','src'];
+const tabs=['met','hot','img','nw','src'];
 function tab(k){for(const t of tabs){$('#t-'+t).setAttribute('aria-selected',t===k);$('#p-'+t).classList.toggle('on',t===k)}if(k==='met')drawChart()}
 for(const t of tabs)$('#t-'+t).addEventListener('click',()=>tab(t));
 
@@ -323,11 +345,11 @@ function buildWarn(){if(!times.length)return;const days=[...new Set(times.map(t=
   c.rlv=lvOf(c.rain,TH.rain);if(c.rlv>c.lv){c.lv=c.rlv;if(c.rh>=0)c.h=c.rh}return c};
  warn={days,pts:PTS.map((p,i)=>days.map(d=>cell(i,d)))};renderWarn()}
 function renderWarn(){const{days,pts}=warn;const dl=d=>new Date(d+'T12:00Z').toLocaleDateString(T.loc,{weekday:'short',day:'numeric',timeZone:'UTC'});
- let g=`<span></span>${days.map((d,k)=>`<span class="wd">${esc(dl(d))}<span class="cf">${k<3?'●●●':k<5?'●●':'●'}</span></span>`).join('')}`;
+ let g=`<span></span>${days.map((d,k)=>`<span class="wd">${esc(dl(d))}<span class="cf">${k<3?'●●●':k<5?'●●':'●'}</span>${(nw=>nw?`<span class="cf" style="color:#f39a3b" title="${esc(NW.nawa(nw.n))}">◆</span>`:'')(nawaOn(d))}</span>`).join('')}`;
  for(const[n,a,b]of rows()){g+=`<span class="wn">${esc(n)}</span>`;days.forEach((d,k)=>{let w=null,wi=a;for(let i=a;i<=b;i++){const c=pts[i][k];if(!w||c.lv>w.lv||(c.lv===w.lv&&(c.hs||0)>(w.hs||0))){w=c;wi=i}}
   g+=`<button class="wc" style="background:${WC[w.lv]};color:${w.lv?'#0b1433':'#a7b1d6'}" data-p="${wi}" data-h="${w.h}" title="${esc(PTS[wi].n+' · '+T.lv[w.lv]+' · '+T.wave+' '+(w.hs!=null?w.hs.toFixed(1):'–')+' '+T.m+' · '+T.wind+' '+(w.ws!=null?Math.round(w.ws):'–')+' '+T.ms)}"><span class="n">${w.hs!=null?w.hs.toFixed(1):'–'}</span></button>`})}
  $('#wgrid').innerHTML=g;
- let r=`<span></span>${days.map((d,k)=>`<span class="wd">${esc(dl(d))}<span class="cf">${k<3?'●●●':k<5?'●●':'●'}</span></span>`).join('')}`;
+ let r=`<span></span>${days.map((d,k)=>`<span class="wd">${esc(dl(d))}<span class="cf">${k<3?'●●●':k<5?'●●':'●'}</span>${(nw=>nw?`<span class="cf" style="color:#f39a3b" title="${esc(NW.nawa(nw.n))}">◆</span>`:'')(nawaOn(d))}</span>`).join('')}`;
  for(const[n,a,b]of rows()){r+=`<span class="wn">${esc(n)}</span>`;days.forEach((d,k)=>{let w=null,wi=a;for(let i=a;i<=b;i++){const c=pts[i][k];if(!w||c.rain>w.rain){w=c;wi=i}}
   const bg=w.rlv?WC[w.rlv]:w.rain>=1?'#3b4fd8':w.rain>=0.2?'#2c3c8f':WC[0];
   r+=`<button class="wc" style="background:${bg};color:${w.rlv?'#0b1433':w.rain>=0.2?'#fff':'#a7b1d6'}" data-p="${wi}" data-h="${w.rh>=0?w.rh:w.h}" data-v="rain" title="${esc(PTS[wi].n+' · '+T.rainT+' '+w.rain.toFixed(1)+' '+T.mm+' · '+T.popT+' '+Math.round(w.pop)+'%')}"><span class="n">${w.rain>=0.05?w.rain.toFixed(w.rain<10?1:0):'0'}</span></button>`})}
@@ -336,11 +358,41 @@ function renderWarn(){const{days,pts}=warn;const dl=d=>new Date(d+'T12:00Z').toL
   const hs=Math.max(...ix.map(i=>pts[i][k].hs??0)),ws=Math.max(...ix.map(i=>pts[i][k].ws??0)),top=ix.reduce((x,i)=>(pts[i][k].hs??0)>(pts[x][k].hs??0)?i:x,ix[0]);
   const ero=ix.some(i=>pts[i][k].ero);const rn=Math.max(...ix.map(i=>pts[i][k].rain));
   lines.push(`<li><b style="color:${WC[L]}">${esc(T.lv[L])}</b> · ${esc(dl(d))}: ${esc(T.sect.map(([g,x,y])=>{const q=ix.filter(i=>i>=x&&i<=y);return q.length?T.grp(g,PTS[q[0]].n,PTS[q[q.length-1]].n,q.length):null}).filter(Boolean).join(' · '))} — ${esc(T.waveUp)} <span class="n">${hs.toFixed(1)} ${esc(T.m)}</span>${pts[top][k].wd!=null?' '+esc(T.from)+' '+esc(dirTxt(pts[top][k].wd)):''}${T.sep}${esc(T.windUp)} <span class="n">${Math.round(ws)} ${esc(T.ms)}</span>${rn>=TH.rain[0]?T.sep+esc(T.rainUp)+' <span class="n">'+rn.toFixed(0)+' '+esc(T.mmd)+'</span>':''}${ero?T.sep+esc(T.ero):''}</li>`)}});
- $('#wlist').innerHTML=lines.length?lines.join(''):`<li>${esc(T.none)}</li>`;
+ renderNawat();$('#wlist').innerHTML=lines.length?lines.join(''):`<li>${esc(T.none)}</li>`;
  let m=0;for(const p of pts)for(const c of p.slice(0,3))m=Math.max(m,c.lv);pill('warn',T.pill+': '+T.lv[m],m>=2?'bad':m===1?'wait':'ok')}
 const wclick=e=>{const b=e.target.closest('button[data-h]');if(!b||+b.dataset.h<0)return;hi=+b.dataset.h;sel=+b.dataset.p;$('#hr').value=hi;
  if(b.dataset.v==='rain'){cur='r24';$('#var').value='r24'}else if(!VARS[cur].k.startsWith('wave')&&!VARS[cur].k.startsWith('wind')){cur='wave';$('#var').value='wave'}drawMet();map.panTo([PTS[sel].lat,PTS[sel].lon])};
 $('#wgrid').addEventListener('click',wclick);$('#rgrid').addEventListener('click',wclick);
+
+const NW={past:'Over',now:'Under way',inD:n=>n===0?'Starts today':n===1?'Starts tomorrow':`In ${n} days`,next:'Next nawa on the calendar',nawa:n=>n+' nawa',from:'From',to:'to',d:'days',wind:'Wind',impact:s=>s>=3?'Usual impact: severe; waves can exceed 4 m, shipping disrupted and harbour entrances may close, erosion and overtopping on low beaches, street flooding.':s===2?'Usual impact: moderate; rough sea, strong winds and coastal rain, fishing and shipping affected.':'Usual impact: mild; limited rain or wind.',fcT:'What the models forecast (Alexandria and the Delta):',outside:'Outside the current 7-day forecast; the check appears automatically as it approaches.',partial:'(only part of the nawa falls in the forecast range)',h:['Nawa','Start','Days','Wind','Character','Status'],all:'All news',tags:{nawa:'Nawat and sea state',erosion:'Erosion and protection',weather:'Weather and rain',coast:'Sea level and coasts',en:'English news'},noNews:'No news in this category at the moment.',upd:t=>`News list last updated ${t} · refreshed every 3 hours from Google News.`,noFeed:'The automatic news list is not available yet; use the live searches below.'};
+/* ---------- nawat calendar (Alexandria Port Authority traditional table) + news ---------- */
+const NAWAT=[["المكنسة","Al-Maknasa",11,16,4,"شمالية غربية","NW","أمطار غزيرة","heavy rain",3],["باقي المكنسة","Baqi al-Maknasa",11,22,4,"جنوبية غربية","SW","أمطار وعواصف","rain and storms",2],["قاسم","Qasim",12,4,5,"جنوبية غربية","SW","عواصف شديدة","severe storms",3],["الفيضة الصغرى","Small Fayda",12,19,5,"شمالية غربية","NW","أمطار","rain",3],["عيد الميلاد","Christmas",12,28,2,"غربية","W","أمطار غزيرة","heavy rain",3],["رأس السنة","New Year",1,2,4,"غربية","W","ممطرة","rainy",2],["الفيضة الكبرى","Great Fayda",1,12,6,"جنوبية غربية","SW","أمطار شديدة","heavy rain",3],["الغطاس","Epiphany",1,19,3,"غربية","W","أمطار وبرد قارس","rain and severe cold",2],["الكرم","Al-Karam",1,28,7,"غربية","W","أمطار غزيرة","heavy rain",3],["الشمس الصغيرة","Small Sun",2,18,3,"شمالية غربية","NW","أمطار خفيفة","light rain",1],["السلوم","Al-Saloum",3,2,2,"جنوبية غربية","SW","ممطرة","rainy",2],["الحسوم","Al-Husoum",3,9,7,"جنوبية غربية","SW","أمطار متوسطة","moderate rain",2],["الشمس الكبيرة","Big Sun",3,18,2,"شرقية خفيفة","light E","دافئة نسبيًا","relatively warm",1],["العوة (برد العجوزة)","Al-Awwa",3,24,6,"شرقية قوية","strong E","برد شديد وأمطار","severe cold and rain",3]];
+const isAr=document.documentElement.lang==='ar';
+const todayC=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Africa/Cairo'}).format(new Date());
+const addD=(s,n)=>new Date(Date.parse(s+'T00:00Z')+n*864e5).toISOString().slice(0,10);
+const dDiff=(a,b)=>Math.round((Date.parse(b+'T00:00Z')-Date.parse(a+'T00:00Z'))/864e5);
+function season(){const t=todayC(),y=+t.slice(5,7)>=7?+t.slice(0,4):+t.slice(0,4)-1;
+ return NAWAT.map(a=>{const yr=a[2]>=7?y:y+1,s=`${yr}-${String(a[2]).padStart(2,'0')}-${String(a[3]).padStart(2,'0')}`;return{n:isAr?a[0]:a[1],s,e:addD(s,a[4]-1),days:a[4],wind:isAr?a[5]:a[6],ch:isAr?a[7]:a[8],sev:a[9]}})}
+const nawaOn=d=>season().find(n=>d>=n.s&&d<=n.e)||null;
+const fmtD=s=>new Date(s+'T12:00Z').toLocaleDateString(T.loc,{weekday:'short',day:'numeric',month:'long',timeZone:'UTC'});
+function nawaCheck(n){if(!warn)return null;const ks=warn.days.map((d,k)=>[d,k]).filter(([d])=>d>=addD(n.s,-1)&&d<=addD(n.e,1)).map(x=>x[1]);if(!ks.length)return null;
+ let lv=0,hs=0,ws=0,rn=0;PTS.forEach((p,i)=>{if(p.g<1||p.g>5)return;for(const k of ks){const c=warn.pts[i][k];lv=Math.max(lv,c.lv);hs=Math.max(hs,c.hs||0);ws=Math.max(ws,c.ws||0);rn=Math.max(rn,c.rain||0)}});
+ return{lv,hs,ws,rn,partial:ks.length<n.days+2}}
+function renderNawat(){const t=todayC(),S=season();$('#nwSeason').textContent=`${S[0].s.slice(0,4)}–${S[S.length-1].s.slice(0,4)}`;
+ const stat=n=>n.e<t?[NW.past,'#5b6488']:n.s<=t?[NW.now,'#e8452c']:[NW.inD(dDiff(t,n.s)),dDiff(t,n.s)<=7?'#f39a3b':'#3b4fd8'];
+ const nx=S.find(n=>n.e>=t);
+ if(nx){const c=nawaCheck(nx),[st,col]=stat(nx);
+  $('#nwNext').innerHTML=`<div class="nwcard"><span style="color:var(--mute)">${esc(NW.next)}</span><span class="big">${esc(NW.nawa(nx.n))}</span><span class="st" style="background:${col}">${esc(st)}</span><p style="margin:8px 0 4px">${esc(NW.from)} <b>${esc(fmtD(nx.s))}</b> ${esc(NW.to)} <b>${esc(fmtD(nx.e))}</b> (${nx.days} ${esc(NW.d)}) · ${esc(NW.wind)}: ${esc(nx.wind)} · ${esc(nx.ch)}</p><p style="margin:4px 0">${esc(NW.impact(nx.sev))}</p><p style="margin:8px 0 0;padding-top:8px;border-top:1px solid var(--line)"><b>${esc(NW.fcT)}</b> ${c?`<span style="color:${WC[c.lv]}">${esc(T.lv[c.lv])}</span> · ${esc(T.waveUp)} <span class="n">${c.hs.toFixed(1)} ${esc(T.m)}</span>${T.sep}${esc(T.windUp)} <span class="n">${Math.round(c.ws)} ${esc(T.ms)}</span>${T.sep}${esc(T.rainUp)} <span class="n">${c.rn.toFixed(0)} ${esc(T.mmd)}</span>${c.partial?' '+esc(NW.partial):''}`:esc(NW.outside)}</p></div>`}
+ $('#nwTable').innerHTML=`<tr><th>${NW.h.join('</th><th>')}</th></tr>`+S.map(n=>{const[st,col]=stat(n);return `<tr style="${n.e<t?'opacity:.55':''}"><td><b>${esc(n.n)}</b></td><td>${esc(fmtD(n.s))}</td><td class="n">${n.days}</td><td>${esc(n.wind)}</td><td>${esc(n.ch)}</td><td><span class="st" style="background:${col}">${esc(st)}</span></td></tr>`}).join('')}
+const NEWSQ=[['nawa',NW.tags.nawa,'نوة الإسكندرية'],['erosion',NW.tags.erosion,'نحر الشواطئ مصر'],['weather',NW.tags.weather,'الأرصاد أمطار السواحل الشمالية'],['coast',NW.tags.coast,'ارتفاع منسوب سطح البحر مصر'],['en',NW.tags.en,'Egypt coast erosion Alexandria storm']];
+let news=[];
+$('#nwsF').innerHTML=`<option value="">${esc(NW.all)}</option>`+NEWSQ.map(([k,l])=>`<option value="${k}">${esc(l)}</option>`).join('');
+$('#nwsQ').innerHTML=NEWSQ.map(([k,l,q])=>`<a href="https://news.google.com/search?q=${encodeURIComponent(q)}&hl=${k==='en'?'en':'ar'}&gl=EG&ceid=EG:${k==='en'?'en':'ar'}" target="_blank" rel="noopener">${esc(l)} ↗</a>`).join('');
+function renderNews(){const f=$('#nwsF').value,L=news.filter(x=>!f||x.g===f).slice(0,40);const tl=Object.fromEntries(NEWSQ.map(([k,l])=>[k,l]));
+ $('#nws').innerHTML=L.length?L.map(x=>`<li><a href="${esc(/^https?:\/\//.test(x.u)?x.u:'#')}" target="_blank" rel="noopener">${esc(x.t)}</a><br><span class="tag">${esc(tl[x.g]||x.g)}</span><span class="sm" style="color:var(--mute);font-size:12px">${esc(x.s)} · ${esc(new Date(x.d).toLocaleDateString(T.loc,{day:'numeric',month:'short',year:'numeric',timeZone:'Africa/Cairo'}))}</span></li>`).join(''):`<li>${esc(NW.noNews)}</li>`}
+async function loadNews(){try{const j=await getJSON('https://raw.githubusercontent.com/AABOWARDA/Egy_Shores/main/data/news.json?t='+Math.floor(Date.now()/3e5),15000);news=j.items||[];
+ $('#nwsUpd').textContent=NW.upd(new Date(j.updated).toLocaleString(T.loc,{dateStyle:'medium',timeStyle:'short',timeZone:'Africa/Cairo'}));renderNews()}catch(e){$('#nwsUpd').textContent=NW.noFeed;$('#nws').innerHTML=''}}
+$('#nwsF').addEventListener('change',renderNews);
 
 /* ---------- places ---------- */
 const PLACES=[['Sallum',31.56,25.15],['Sidi Barrani',31.61,25.92],['Marsa Matruh',31.35,27.24],['Ras El Hekma',31.21,27.95],['El Dabaa',31.03,28.44],['Sidi Abdel Rahman',30.97,28.70],['El Alamein',30.83,28.95],['Marina El Alamein',30.83,29.07],['El Agami',31.10,29.75],['Alexandria',31.20,29.92],['Montaza',31.29,30.02],['Abu Qir',31.32,30.07],['Edku',31.33,30.25],['Rosetta promontory',31.46,30.36],['Burg Migheizil',31.47,30.45],['Burullus inlet',31.58,30.95],['Baltim',31.59,31.09],['Gamasa',31.52,31.45],['New Damietta',31.46,31.68],['Ras El Bar (Damietta promontory)',31.52,31.84],['Manzala coast',31.42,32.05],['Port Said',31.27,32.30],['East Port Said',31.20,32.45],['Bardawil',31.20,33.10],['El Arish',31.15,33.80],['Rafah',31.30,34.22]];
@@ -515,7 +567,7 @@ $('#op').addEventListener('input',e=>{if(s2Ov)s2Ov.setOpacity(+e.target.value)})
 
 /* ---------- start ---------- */
 pill('stac','Sentinel-2 catalogue: on demand','');
-loadMet();loadHot();setInterval(loadMet,3600e3);setTimeout(drawLegend,500);
+loadMet();loadHot();setInterval(loadMet,3600e3);renderNawat();loadNews();setInterval(loadNews,1800e3);setTimeout(drawLegend,500);
 }
 </script>
 </body>
