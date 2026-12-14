@@ -81,6 +81,7 @@ button.wc{min-height:34px;padding:0;border-radius:5px;font-weight:700;font-size:
 .wkey i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:middle;margin-inline-end:4px}
 .wl{list-style:none;padding:0;margin:6px 0 4px;font-size:14px}.wl li{padding:6px 0;border-bottom:1px solid var(--line)}
 .mi{background:none;border:0}
+.zlo .minor{display:none}
 .mk{position:relative;width:46px;height:46px}
 .mk svg{position:absolute;inset:0;width:46px;height:46px}
 .mk b{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font:700 11px/1 "IBM Plex Sans Arabic",sans-serif;direction:ltr;color:#0b1433;padding:3px 4px;border-radius:5px;border:1px solid #0b1433;white-space:nowrap}
@@ -102,17 +103,18 @@ button.wc{min-height:34px;padding:0;border-radius:5px;font-weight:700;font-size:
   <section class="panel on" id="p-met">
     <h2 style="font-size:20px">الأحوال الساحلية: توقعات 7 أيام</h2>
     <h3 style="font-size:16px;margin-top:4px">تحذيرات الأيام السبعة القادمة</h3>
+    <div class="row"><label for="wby">التقسيم</label><select id="wby"><option value="gov">حسب المحافظة</option><option value="pt">كل نقطة (كل 20 كم)</option></select></div>
     <div class="wg" id="wgrid"><span class="wn">جارٍ الحساب…</span></div>
     <div class="wkey"><span><i style="background:#f7e463"></i>تنبيه</span><span><i style="background:#f39a3b"></i>تحذير</span><span><i style="background:#e8452c"></i>خطر</span><span>الرقم = أقصى ارتفاع موج (م) في القطاع. اضغط المربع للانتقال لوقت الذروة.</span></div>
     <ul class="wl" id="wlist"></ul>
     <h3 style="font-size:16px;margin-top:10px">الأمطار المتوقعة (مجموع اليوم بالمليمتر)</h3>
     <div class="wg" id="rgrid"><span class="wn">جارٍ الحساب…</span></div>
     <div class="wkey"><span><i style="background:#2c3c8f"></i>أمطار خفيفة</span><span><i style="background:#3b4fd8"></i>≥ 1 مم</span><span><i style="background:#f7e463"></i>≥ 10</span><span><i style="background:#f39a3b"></i>≥ 20</span><span><i style="background:#e8452c"></i>≥ 40 مم</span><span>مرّر الماوس لرؤية احتمال السقوط.</span></div>
-    <details class="note"><summary>حدود التحذير المستخدمة</summary>الموج Hs: تنبيه ≥ 2 م، تحذير ≥ 3 م، خطر ≥ 4 م. الرياح (10 م): ≥ 10.8 / 13.9 / 17.2 م/ث (بوفورت 6 / 7 / 8). الهبات: ≥ 17 / 22 / 28 م/ث. الأمطار (مجموع اليوم): ≥ 10 / 20 / 40 مم. أمواج ≥ 2.5 م قادمة من الغرب حتى الشمال الشرقي نحو الشاطئ تُرفع إلى «تحذير» لخطر النحر. هذه حدود استرشادية قابلة للتعديل وليست تحذيرات رسمية؛ المرجع الرسمي هو الهيئة العامة للأرصاد الجوية.</details>
+    <details class="note"><summary>حدود التحذير المستخدمة</summary>الموج Hs: تنبيه ≥ 2 م، تحذير ≥ 3 م، خطر ≥ 4 م. الرياح (10 م): ≥ 10.8 / 13.9 / 17.2 م/ث (بوفورت 6 / 7 / 8). الهبات: ≥ 17 / 22 / 28 م/ث. الأمطار (مجموع اليوم): ≥ 10 / 20 / 40 مم. أمواج ≥ 2.5 م قادمة من الغرب حتى الشمال الشرقي نحو الشاطئ تُرفع إلى «تحذير» لخطر النحر. حدود المحافظات على الساحل تقريبية. هذه حدود استرشادية قابلة للتعديل وليست تحذيرات رسمية؛ المرجع الرسمي هو الهيئة العامة للأرصاد الجوية.</details>
     <div class="row"><label for="var">المتغير</label><select id="var"></select></div>
     <div class="row" style="display:block"><label for="hr">وقت التوقع: <b id="hrl" style="color:var(--ink)">جارٍ التحميل…</b></label><input type="range" id="hr" min="0" max="167" value="0" dir="ltr"><button class="ghost" id="now" style="margin-top:6px">الآن</button></div>
     <div><div class="legend" id="leg" style="transform:scaleX(-1)"></div><div class="lgl"><span id="lmin"></span><span id="lunit"></span><span id="lmax"></span></div></div>
-    <p class="note">القيم عند 21 نقطة على بُعد نحو 10 كم من الشاطئ. الأسهم تشير إلى الاتجاه الذي تتجه إليه الرياح والأمواج. اضغط على نقطة لعرض منحناها لسبعة أيام.</p>
+    <p class="note">القيم عند 48 نقطة (نقطة كل 20 كم تقريبًا) على بُعد نحو 8 كم من خط شاطئ 2025. عند التصغير تظهر النقاط المسماة فقط. الأسهم تشير إلى الاتجاه الذي تتجه إليه الرياح والأمواج. اضغط على نقطة لعرض منحناها لسبعة أيام.</p>
     <h3 style="font-size:16px;margin-top:16px" id="ctitle">لم يتم اختيار نقطة</h3>
     <svg id="chart" role="img" aria-label="منحنى سبعة أيام للنقطة المختارة" style="direction:ltr"></svg>
     <p class="note">الطقس: واجهة توقعات Open-Meteo (أفضل نموذج متاح). الأمواج وحرارة سطح البحر ومنسوبه والتيارات: واجهة Open-Meteo البحرية. مجانية للاستخدام غير التجاري.</p>
@@ -192,6 +194,7 @@ const HOME=[[30.75,25.1],[31.95,34.3]];
 const Home=L.Control.extend({options:{position:'topleft'},onAdd(){const d=L.DomUtil.create('div','leaflet-bar home');d.innerHTML='<a href="#" role="button" title="العودة إلى الساحل كاملًا" aria-label="العودة إلى الساحل كاملًا"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg></a>';L.DomEvent.disableClickPropagation(d);d.querySelector('a').addEventListener('click',e=>{e.preventDefault();map.closePopup();map.flyToBounds(HOME,{duration:1})});return d}});
 new Home().addTo(map);
 L.control.scale({imperial:false}).addTo(map);
+const zc=()=>map.getContainer().classList.toggle('zlo',map.getZoom()<8);map.on('zoomend',zc);zc();
 
 /* ---------- tabs ---------- */
 const tabs=['met','hot','img'];
@@ -203,7 +206,7 @@ const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
 function ramp(f,stops=C4){f=Math.max(0,Math.min(1,f));const n=stops.length-1,i=Math.min(n-1,Math.floor(f*n)),t=f*n-i;const a=hex(stops[i]),b=hex(stops[i+1]);return `rgb(${a.map((v,k)=>Math.round(v+(b[k]-v)*t)).join(',')})`}
 
 /* ---------- met-ocean ---------- */
-const PTS=[['السلوم',31.72,25.30],['سيدي براني',31.72,25.90],['النجيلة',31.55,26.50],['مرسى مطروح',31.47,27.20],['رأس الحكمة',31.32,27.85],['الضبعة',31.16,28.40],['العلمين',30.98,28.95],['مارينا',31.04,29.25],['العجمي',31.14,29.60],['الإسكندرية',31.30,29.90],['أبو قير',31.42,30.15],['رشيد',31.58,30.45],['البرلس',31.68,30.90],['بلطيم',31.67,31.20],['جمصة',31.63,31.50],['دمياط',31.62,31.85],['ساحل المنزلة',31.48,32.10],['بورسعيد',31.36,32.40],['البردويل',31.32,33.00],['العريش',31.27,33.75],['رفح',31.37,34.15]].map(([n,lat,lon])=>({n,lat,lon}));
+const PTS=[["شرق السلوم (8 كم)", 31.7, 25.151, 0, 1], ["شرق السلوم (19 كم)", 31.651, 25.351, 0, 0], ["غرب سيدي براني (36 كم)", 31.602, 25.55, 0, 0], ["غرب سيدي براني (16 كم)", 31.663, 25.75, 0, 0], ["سيدي براني", 31.699, 25.894, 0, 1], ["شرق سيدي براني (22 كم)", 31.644, 26.15, 0, 0], ["شرق سيدي براني (43 كم)", 31.593, 26.362, 0, 0], ["غرب مرسى مطروح (60 كم)", 31.591, 26.639, 0, 0], ["غرب مرسى مطروح (49 كم)", 31.553, 26.75, 0, 0], ["غرب مرسى مطروح (28 كم)", 31.514, 26.962, 0, 0], ["غرب مرسى مطروح (8 كم)", 31.446, 27.163, 0, 1], ["شرق مرسى مطروح (11 كم)", 31.436, 27.35, 0, 0], ["شرق مرسى مطروح (34 كم)", 31.277, 27.554, 0, 0], ["غرب رأس الحكمة (23 كم)", 31.297, 27.704, 0, 0], ["غرب رأس الحكمة (10 كم)", 31.317, 27.855, 0, 1], ["شرق رأس الحكمة (14 كم)", 31.165, 28.022, 0, 0], ["شرق رأس الحكمة (23 كم)", 31.162, 28.15, 0, 0], ["غرب الضبعة (7 كم)", 31.158, 28.423, 0, 1], ["شرق الضبعة (11 كم)", 31.123, 28.556, 0, 0], ["سيدي عبد الرحمن", 31.055, 28.759, 0, 1], ["العلمين", 30.929, 28.95, 0, 1], ["شرق مارينا العلمين (9 كم)", 30.94, 29.15, 0, 1], ["شرق مارينا العلمين (27 كم)", 30.951, 29.35, 0, 0], ["غرب العجمي (24 كم)", 31.045, 29.55, 1, 0], ["العجمي", 31.179, 29.75, 1, 1], ["الإسكندرية", 31.307, 29.95, 1, 1], ["أبو قير", 31.429, 30.108, 1, 1], ["رشيد", 31.493, 30.35, 2, 1], ["شرق برج مغيزل (10 كم)", 31.54, 30.55, 3, 1], ["غرب بوغاز البرلس (20 كم)", 31.587, 30.75, 3, 0], ["بوغاز البرلس", 31.647, 30.95, 3, 1], ["بلطيم", 31.672, 31.094, 3, 1], ["غرب جمصة (10 كم)", 31.6, 31.35, 4, 0], ["شرق جمصة (9 كم)", 31.583, 31.547, 4, 1], ["شرق دمياط الجديدة (7 كم)", 31.566, 31.744, 5, 1], ["رأس البر", 31.598, 31.844, 5, 1], ["شرق رأس البر (11 كم)", 31.575, 31.95, 5, 0], ["شرق ساحل المنزلة (15 كم)", 31.391, 32.15, 6, 1], ["شرق بورسعيد (6 كم)", 31.319, 32.359, 6, 1], ["سهل الطينة", 31.152, 32.55, 6, 1], ["شرق سهل الطينة (19 كم)", 31.188, 32.75, 7, 0], ["غرب البردويل (15 كم)", 31.224, 32.95, 7, 0], ["البردويل", 31.3, 33.131, 7, 1], ["شرق البردويل (24 كم)", 31.263, 33.35, 7, 0], ["غرب العريش (24 كم)", 31.232, 33.55, 7, 0], ["العريش", 31.201, 33.75, 7, 1], ["شرق العريش (15 كم)", 31.257, 33.95, 7, 0], ["غرب رفح (7 كم)", 31.346, 34.15, 7, 1]].map(([n,lat,lon,g,lbl])=>({n,lat,lon,g,lbl}));{let a=0;for(const p of PTS)if(p.lbl)p.alt=a++%2}
 const VARS={
  wind:{l:'سرعة الرياح (10 م)',api:'wx',k:'wind_speed_10m',d:'wind_direction_10m',from:1,u:'م/ث',min:0,max:18},
  gust:{l:'هبات الرياح',api:'wx',k:'wind_gusts_10m',u:'م/ث',min:0,max:25},
@@ -222,7 +225,7 @@ const VARS={
 };
 $('#var').innerHTML=Object.entries(VARS).map(([k,v])=>`<option value="${k}"${k==='wave'?' selected':''}>${esc(v.l)}</option>`).join('');
 let cur='wave',hi=0,sel=null;const met={wx:null,mr:null};let times=[];
-const markers=PTS.map((p,i)=>L.marker([p.lat,p.lon],{icon:L.divIcon({className:'mi',html:'',iconSize:[46,46]}),keyboard:true,title:p.n}).bindTooltip(p.n,{permanent:true,direction:i%2?'bottom':'top',offset:[0,i%2?20:-20],className:'lbl'}).on('click',()=>{sel=i;drawChart();if(innerWidth<=820)tab('met')}).addTo(metLayer));
+const markers=PTS.map((p,i)=>L.marker([p.lat,p.lon],{icon:L.divIcon({className:'mi'+(p.lbl?'':' minor'),html:'',iconSize:[46,46]}),keyboard:true,title:p.n}).bindTooltip(p.n,p.lbl?{permanent:true,direction:p.alt?'bottom':'top',offset:[0,p.alt?20:-20],className:'lbl'}:{direction:'top',offset:[0,-20],className:'lbl'}).on('click',()=>{sel=i;drawChart();if(innerWidth<=820)tab('met')}).addTo(metLayer));
 function nowIdx(){const f=new Intl.DateTimeFormat('sv-SE',{timeZone:'Africa/Cairo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',hourCycle:'h23'}).format(new Date());const s=f.replace(' ','T').slice(0,13)+':00';const i=times.indexOf(s);return i<0?0:i}
 const fmtT=s=>{const d=new Date(s+':00Z');return d.toLocaleDateString('ar-EG-u-nu-latn',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'})+' — الساعة '+s.slice(11,16)+' بتوقيت القاهرة'};
 const fmtV=(v,c)=>v==null||Number.isNaN(v)?'–':(c.dp?v.toFixed(c.dp):Math.abs(c.max-c.min)<=5?v.toFixed(1):Math.round(v));
@@ -233,7 +236,7 @@ function drawMet(){const c=VARS[cur];
  markers.forEach((m,i)=>{const s=series(c,i);const v=s?s[hi]:null;const ds=c.d?met[c.api]?.[i]?.hourly?.[c.d]:null;const dir=ds?ds[hi]:null;
   const col=v==null?'#8a93b8':ramp((v-c.min)/(c.max-c.min));
   const arr=dir==null?'':`<svg viewBox="-23 -23 46 46"><g transform="rotate(${c.from?dir+180:dir})"><path d="M0,-22 L6,-13 L2,-13 L2,-9 L-2,-9 L-2,-13 L-6,-13Z" fill="${col}" stroke="#0b1433" stroke-width="1.2"/></g></svg>`;
-  m.setIcon(L.divIcon({className:'mi',html:`<div class="mk">${arr}<b style="background:${col}">${fmtV(v,c)}</b></div>`,iconSize:[46,46],iconAnchor:[23,23]}));});
+  m.setIcon(L.divIcon({className:'mi'+(PTS[i].lbl?'':' minor'),html:`<div class="mk">${arr}<b style="background:${col}">${fmtV(v,c)}</b></div>`,iconSize:[46,46],iconAnchor:[23,23]}));});
  drawChart()}
 const chart=$('#chart');
 function drawChart(){const c=VARS[cur];if(sel==null||!times.length){chart.innerHTML='';return}
@@ -262,13 +265,15 @@ $('#var').addEventListener('change',e=>{cur=e.target.value;drawMet()});
 $('#hr').addEventListener('input',e=>{hi=+e.target.value;drawMet()});
 $('#now').addEventListener('click',()=>{hi=nowIdx();$('#hr').value=hi;drawMet()});
 
-const T={loc:'ar-EG-u-nu-latn',lv:['لا تحذير','تنبيه','تحذير','خطر'],dirs:['الشمال','الشمال الشرقي','الشرق','الجنوب الشرقي','الجنوب','الجنوب الغربي','الغرب','الشمال الغربي'],sect:[['السلوم – العلمين',0,6],['مارينا – أبو قير',7,10],['رشيد – البرلس',11,12],['بلطيم – المنزلة',13,16],['بورسعيد – رفح',17,20]],wave:'موج',wind:'رياح',m:'م',ms:'م/ث',sep:'، ',waveUp:'أمواج حتى',windUp:'رياح حتى',from:'من',ero:'أمواج نحو الشاطئ: خطر نحر وطغيان على الشواطئ المنخفضة',rainT:'أمطار اليوم',popT:'أقصى احتمال',mm:'مم',mmd:'مم/يوم',rainUp:'أمطار حتى',none:'لا توجد تحذيرات (مستوى «تحذير» أو أعلى) خلال الأيام السبعة القادمة.',pill:'أعلى مستوى خلال 72 ساعة'};
+const T={loc:'ar-EG-u-nu-latn',lv:['لا تحذير','تنبيه','تحذير','خطر'],dirs:['الشمال','الشمال الشرقي','الشرق','الجنوب الشرقي','الجنوب','الجنوب الغربي','الغرب','الشمال الغربي'],sect:[["مطروح", 0, 22], ["الإسكندرية", 23, 26], ["البحيرة", 27, 27], ["كفر الشيخ", 28, 31], ["الدقهلية", 32, 33], ["دمياط", 34, 36], ["بورسعيد", 37, 39], ["شمال سيناء", 40, 47]],wave:'موج',wind:'رياح',m:'م',ms:'م/ث',sep:'، ',waveUp:'أمواج حتى',windUp:'رياح حتى',from:'من',ero:'أمواج نحو الشاطئ: خطر نحر وطغيان على الشواطئ المنخفضة',rainT:'أمطار اليوم',popT:'أقصى احتمال',mm:'مم',mmd:'مم/يوم',rainUp:'أمطار حتى',none:'لا توجد تحذيرات (مستوى «تحذير» أو أعلى) خلال الأيام السبعة القادمة.',pill:'أعلى مستوى خلال 72 ساعة'};
 /* ---------- warnings (indicative thresholds, editable in TH) ---------- */
 const TH={wave:[2,3,4],wind:[10.8,13.9,17.2],gust:[17,22,28],ero:2.5,rain:[10,20,40]};
 const WC=['#24336a','#f7e463','#f39a3b','#e8452c'];
 const lvOf=(v,a)=>v==null?0:v>=a[2]?3:v>=a[1]?2:v>=a[0]?1:0;
 const dirTxt=d=>d==null?'':T.dirs[Math.round((((d%360)+360)%360)/45)%8];
 let warn=null;
+const rows=()=>$('#wby').value==='pt'?PTS.map((p,i)=>[p.n,i,i]):T.sect;
+$('#wby').addEventListener('change',()=>{if(warn)renderWarn()});
 function buildWarn(){if(!times.length)return;const days=[...new Set(times.map(t=>t.slice(0,10)))].slice(0,7);
  const cell=(i,d)=>{const wx=met.wx?.[i]?.hourly||{},mr=met.mr?.[i]?.hourly||{};const c={lv:0,h:-1,hs:null,ws:null,gs:null,wd:null,ero:false,rain:0,pop:0,rh:-1};let sc=-1,rmax=-1;
   times.forEach((t,h)=>{if(!t.startsWith(d))return;const hs=mr.wave_height?.[h],ws=wx.wind_speed_10m?.[h],gs=wx.wind_gusts_10m?.[h],wd=mr.wave_direction?.[h];
@@ -281,11 +286,11 @@ function buildWarn(){if(!times.length)return;const days=[...new Set(times.map(t=
  warn={days,pts:PTS.map((p,i)=>days.map(d=>cell(i,d)))};renderWarn()}
 function renderWarn(){const{days,pts}=warn;const dl=d=>new Date(d+'T12:00Z').toLocaleDateString(T.loc,{weekday:'short',day:'numeric',timeZone:'UTC'});
  let g=`<span></span>${days.map(d=>`<span class="wd">${esc(dl(d))}</span>`).join('')}`;
- for(const[n,a,b]of T.sect){g+=`<span class="wn">${esc(n)}</span>`;days.forEach((d,k)=>{let w=null,wi=a;for(let i=a;i<=b;i++){const c=pts[i][k];if(!w||c.lv>w.lv||(c.lv===w.lv&&(c.hs||0)>(w.hs||0))){w=c;wi=i}}
+ for(const[n,a,b]of rows()){g+=`<span class="wn">${esc(n)}</span>`;days.forEach((d,k)=>{let w=null,wi=a;for(let i=a;i<=b;i++){const c=pts[i][k];if(!w||c.lv>w.lv||(c.lv===w.lv&&(c.hs||0)>(w.hs||0))){w=c;wi=i}}
   g+=`<button class="wc" style="background:${WC[w.lv]};color:${w.lv?'#0b1433':'#a7b1d6'}" data-p="${wi}" data-h="${w.h}" title="${esc(PTS[wi].n+' · '+T.lv[w.lv]+' · '+T.wave+' '+(w.hs!=null?w.hs.toFixed(1):'–')+' '+T.m+' · '+T.wind+' '+(w.ws!=null?Math.round(w.ws):'–')+' '+T.ms)}"><span class="n">${w.hs!=null?w.hs.toFixed(1):'–'}</span></button>`})}
  $('#wgrid').innerHTML=g;
  let r=`<span></span>${days.map(d=>`<span class="wd">${esc(dl(d))}</span>`).join('')}`;
- for(const[n,a,b]of T.sect){r+=`<span class="wn">${esc(n)}</span>`;days.forEach((d,k)=>{let w=null,wi=a;for(let i=a;i<=b;i++){const c=pts[i][k];if(!w||c.rain>w.rain){w=c;wi=i}}
+ for(const[n,a,b]of rows()){r+=`<span class="wn">${esc(n)}</span>`;days.forEach((d,k)=>{let w=null,wi=a;for(let i=a;i<=b;i++){const c=pts[i][k];if(!w||c.rain>w.rain){w=c;wi=i}}
   const bg=w.rlv?WC[w.rlv]:w.rain>=1?'#3b4fd8':w.rain>=0.2?'#2c3c8f':WC[0];
   r+=`<button class="wc" style="background:${bg};color:${w.rlv?'#0b1433':w.rain>=0.2?'#fff':'#a7b1d6'}" data-p="${wi}" data-h="${w.rh>=0?w.rh:w.h}" data-v="rain" title="${esc(PTS[wi].n+' · '+T.rainT+' '+w.rain.toFixed(1)+' '+T.mm+' · '+T.popT+' '+Math.round(w.pop)+'%')}"><span class="n">${w.rain>=0.05?w.rain.toFixed(w.rain<10?1:0):'0'}</span></button>`})}
  $('#rgrid').innerHTML=r;
