@@ -7,6 +7,9 @@ on:
       - "scripts/segments.py"
 permissions:
   contents: write
+concurrency:
+  group: segments
+  cancel-in-progress: true
 jobs:
   segments:
     runs-on: ubuntu-latest
