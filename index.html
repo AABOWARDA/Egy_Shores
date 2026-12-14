@@ -80,6 +80,14 @@ button.wc{min-height:34px;padding:0;border-radius:5px;font-weight:700;font-size:
 .wkey{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--mute);margin:4px 0}
 .wkey i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:middle;margin-inline-end:4px}
 .wl{list-style:none;padding:0;margin:6px 0 4px;font-size:14px}.wl li{padding:6px 0;border-bottom:1px solid var(--line)}
+.lg{background:rgba(11,20,51,.93);color:#eef1fb;padding:6px 10px;border-radius:8px;font-size:12px;line-height:1.6;max-width:240px;max-height:46vh;overflow:auto}
+.lg summary{cursor:pointer;font-weight:700;font-size:13px}
+.lg b{display:block;font-size:12px;margin-top:6px}
+.lg i{display:inline-block;width:12px;height:12px;border-radius:50%;border:1px solid #0b1433;vertical-align:middle;margin-inline-end:6px}
+.lg img{display:block;max-width:100%;background:#fff;border-radius:4px;margin-top:4px}
+.src h3{font-size:16px;margin:16px 0 6px}.src p,.src li{font-size:14px}.src ul{padding-inline-start:18px;margin:4px 0}
+.src table{width:100%;border-collapse:collapse;font-size:13px}.src td,.src th{border-bottom:1px solid var(--line);padding:6px 4px;vertical-align:top;text-align:start}.src th{color:var(--mute);font-weight:600}
+.cf{display:block;font-size:9px;color:var(--mute);letter-spacing:1px}
 .mi{background:none;border:0}
 .zlo .minor{display:none}
 .mk{position:relative;width:46px;height:46px}
@@ -98,11 +106,13 @@ button.wc{min-height:34px;padding:0;border-radius:5px;font-weight:700;font-size:
     <button role="tab" id="t-met" aria-selected="true">الأرصاد والبحر</button>
     <button role="tab" id="t-hot" aria-selected="false">بؤر النحر</button>
     <button role="tab" id="t-img" aria-selected="false">الصورة الفضائية</button>
+    <button role="tab" id="t-src" aria-selected="false">المصادر والمنهجية</button>
   </div>
 
   <section class="panel on" id="p-met">
     <h2 style="font-size:20px">الأحوال الساحلية: توقعات 7 أيام</h2>
     <h3 style="font-size:16px;margin-top:4px">تحذيرات الأيام السبعة القادمة</h3>
+    <p class="note" id="wupd" style="margin:2px 0 6px"></p>
     <div class="row"><label for="wby">التقسيم</label><select id="wby"><option value="gov">حسب المحافظة</option><option value="pt">كل نقطة (كل 20 كم)</option></select></div>
     <div class="wg" id="wgrid"><span class="wn">جارٍ الحساب…</span></div>
     <div class="wkey"><span><i style="background:#f7e463"></i>تنبيه</span><span><i style="background:#f39a3b"></i>تحذير</span><span><i style="background:#e8452c"></i>خطر</span><span>الرقم = أقصى ارتفاع موج (م) في القطاع. اضغط المربع للانتقال لوقت الذروة.</span></div>
@@ -147,6 +157,41 @@ button.wc{min-height:34px;padding:0;border-radius:5px;font-weight:700;font-size:
     <h3 style="font-size:16px;margin-top:14px">الصورة عالية الدقة في منتصف الخريطة</h3>
     <p id="esri" style="margin:4px 0">قرّب الخريطة لمعرفة تاريخ الالتقاط.</p>
     <p class="note">خط NDWI هو خط الماء اللحظي في تاريخ الصورة (متأثرًا بالمد والأمواج وارتفاع المنسوب). أما خط DE Africa فهو الوسيط السنوي لخط الشاطئ مصححًا إلى منسوب 0 م فوق متوسط سطح البحر. المد صغير على هذا الساحل، لكن فرقًا بمقدار بكسل أو اثنين (10 إلى 20 م) لا يُعد في حد ذاته دليلًا على النحر.</p>
+  </section>
+  <section class="panel src" id="p-src">
+    <h2 style="font-size:20px">مصادر البيانات ودقتها</h2>
+    <h3>بؤر النحر: ماذا اخترنا وعلى أي أساس</h3>
+    <ul>
+      <li><b>المصدر:</b> طبقة «بؤر التغير الساحلي» من خدمة Digital Earth Africa Coastlines، الإصدار 0.4.4.</li>
+      <li><b>الفترة:</b> من عام 2000 حتى 2025 (26 خط شاطئ سنوي). خط 2025 هو خط الأساس، ومواقع الأعوام الأخرى تُقاس بالمتر منه (موجب = نحو البحر).</li>
+      <li><b>خط الشاطئ السنوي:</b> الموقع الوسيط (الأكثر تمثيلًا) لخط الشاطئ خلال العام عند منسوب متوسط سطح البحر (0 م) بعد تصحيح المد، مستخرج من صور الأقمار الصناعية.</li>
+      <li><b>معدل التغير (م/سنة):</b> ميل خط انحدار خطي لمواقع الخطوط السنوية مقابل الزمن، بعد استبعاد السنوات الشاذة. القيمة السالبة تعني تراجعًا (نحرًا) والموجبة تراكمًا.</li>
+      <li><b>البؤرة:</b> تجميع نقاط معدلات التغير (نقطة كل 30 م على الشواطئ الرملية والطينية) داخل نصف قطر 15 أو 5 أو 1 كم حسب المقياس المختار. يظهر عدد النقاط المجمّعة في نافذة كل بؤرة.</li>
+      <li><b>متى نعتبرها بؤرة نحر:</b> المعدل ≤ −0.5 م/سنة (قابل للتغيير إلى 1 أو 2)، والاتجاه ذو دلالة إحصائية (p &lt; 0.05)، ودرجة الثقة «جيدة». «نحر شديد» ≤ −2 م/سنة. حد 0.5 م/سنة يعني نحو 13 م تراجعًا تراكميًا خلال 26 عامًا، وشرط الدلالة الإحصائية يستبعد التذبذب العشوائي بين السنوات.</li>
+      <li><b>قيود:</b> المعدلات غير موثوقة على الشواطئ الصخرية. الموانئ والحواجز وأعمال الردم تظهر كتغير في الخط. المعدل الخطي لا يمثل جيدًا التغير الذي توقف أو انعكس (مثلًا بعد إنشاء حواجز الأمواج)، لذلك راجع المنحنى الصغير لكل بؤرة.</li>
+    </ul>
+    <h3>جدول المصادر</h3>
+    <div class="scroll"><table>
+      <tr><th>المصدر</th><th>ما نستخدمه</th><th>الدقة المكانية</th><th>التحديث</th><th>حدود الدقة</th></tr>
+      <tr><td>DE Africa Coastlines v0.4.4</td><td>خطوط الشاطئ السنوية، معدلات التغير، بؤر النحر</td><td>نقطة كل 30 م</td><td>سنويًا، بتأخر نحو 6 أشهر بعد نهاية العام</td><td>أعلام ثقة لكل نقطة؛ غير موثوق على السواحل الصخرية</td></tr>
+      <tr><td>Sentinel-2 L2A (Copernicus)، عبر فهرسي DE Africa وEarth Search</td><td>أحدث صورة صافية، ومؤشر NDWI وخط الماء</td><td>10 م</td><td>كل 5 أيام تقريبًا (مع السحب)</td><td>خط الماء لحظي ويتأثر بالمد والأمواج يوم الصورة</td></tr>
+      <tr><td>Esri World Imagery</td><td>الصورة عالية الدقة وتاريخ التقاطها</td><td>نحو 0.3–0.5 م</td><td>غير منتظم؛ يختلف حسب المكان</td><td>قد تكون الصورة عمرها سنوات؛ التاريخ ظاهر في تبويب الصورة</td></tr>
+      <tr><td>Open-Meteo (الطقس)</td><td>الرياح، الهبات، الحرارة، الرطوبة، الضغط، الأمطار واحتمالها</td><td>نماذج عالمية (ECMWF IFS ‏9–25 كم، DWD ICON، NOAA GFS)</td><td>تُحدّث النماذج كل 1–6 ساعات</td><td>اختيار تلقائي لأعلى نموذج دقة متاح لكل متغير وساعة؛ احتمال المطر من نماذج المجموعات</td></tr>
+      <tr><td>Open-Meteo Marine</td><td>ارتفاع وزمن واتجاه الموج، السويل، حرارة سطح البحر، المنسوب، التيارات</td><td>Météo-France MFWAM ‏8 كم، ECMWF WAM ‏9 كم، وغيرها</td><td>كل 6–12 ساعة (التيارات والمنسوب يوميًا)</td><td>التيارات والمد محدودة الدقة قرب الساحل؛ المنسوب معقول قرب السواحل المفتوحة</td></tr>
+      <tr><td>EUMETSAT (MTG / MSG)</td><td>طبقة السحب والألوان الطبيعية المباشرة</td><td>نحو 1–3 كم</td><td>كل 10–15 دقيقة</td><td>للعرض فقط؛ لا تدخل في الحسابات</td></tr>
+    </table></div>
+    <h3>دقة التوقعات</h3>
+    <ul>
+      <li>لا تنشر Open-Meteo مقاييس تحقق رسمية لمواقعنا. كقاعدة عامة لنماذج الطقس العالمية: الأيام 1–3 موثوقة لقوة الرياح واتجاهها وارتفاع الموج (●●●)، والأيام 4–5 متوسطة (●●)، والأيام 6–7 تعطي الاتجاه العام فقط (●).</li>
+      <li>كمية الأمطار أقل المتغيرات دقة، خاصة في العواصف الرعدية على الساحل؛ استخدمها مع احتمال السقوط.</li>
+      <li>النقاط على بعد نحو 8 كم داخل البحر؛ الأمواج عند خط الشاطئ نفسه تختلف بسبب الانكسار والتكسر على الضحل.</li>
+      <li>حدود التحذير استرشادية وليست تحذيرات رسمية؛ المرجع الرسمي هو الهيئة العامة للأرصاد الجوية.</li>
+    </ul>
+    <h3>توقيت التحديث</h3>
+    <ul>
+      <li>تُجلب التوقعات عند فتح الصفحة، ويُعاد جلبها وحساب التحذيرات تلقائيًا كل ساعة طالما الصفحة مفتوحة. وقت آخر تحديث مكتوب أعلى جدول التحذيرات.</li>
+      <li>صور سنتينل-2 تُبحث لحظة الطلب؛ بيانات بؤر النحر وخطوط الشاطئ سنوية.</li>
+    </ul>
   </section>
 </aside>
 <div id="map" dir="ltr" role="application" aria-label="خريطة ساحل مصر على البحر المتوسط"></div>
@@ -197,7 +242,7 @@ L.control.scale({imperial:false}).addTo(map);
 const zc=()=>map.getContainer().classList.toggle('zlo',map.getZoom()<8);map.on('zoomend',zc);zc();
 
 /* ---------- tabs ---------- */
-const tabs=['met','hot','img'];
+const tabs=['met','hot','img','src'];
 function tab(k){for(const t of tabs){$('#t-'+t).setAttribute('aria-selected',t===k);$('#p-'+t).classList.toggle('on',t===k)}if(k==='met')drawChart()}
 for(const t of tabs)$('#t-'+t).addEventListener('click',()=>tab(t));
 
@@ -260,7 +305,7 @@ async function loadMet(){pill('met','Open-Meteo …','wait');
  if(a.status==='fulfilled'){met.wx=[].concat(a.value);for(const p of met.wx){const r=p.hourly?.precipitation||[];p.hourly.precip_24h=r.map((v,i)=>{let s=0,n=0;for(let j=i;j<Math.min(r.length,i+24);j++)if(r[j]!=null){s+=r[j];n++}return n?s:null})}}if(b.status==='fulfilled')met.mr=[].concat(b.value);
  const any=met.wx||met.mr;times=(met.wx||met.mr||[])[0]?.hourly?.time||[];
  pill('met',any?(a.status==='fulfilled'&&b.status==='fulfilled'?'Open-Meteo ✓':'Open-Meteo جزئي'):'تعذر Open-Meteo',any?(a.status===b.status?'ok':'wait'):'bad');
- if(!any)return;$('#hr').max=times.length-1;hi=nowIdx();$('#hr').value=hi;drawMet();buildWarn()}
+ if(!any)return;$('#hr').max=times.length-1;hi=nowIdx();$('#hr').value=hi;drawMet();buildWarn();$('#wupd').textContent=S2.upd(new Date().toLocaleTimeString(T.loc,{hour:'2-digit',minute:'2-digit',timeZone:'Africa/Cairo'}))}
 $('#var').addEventListener('change',e=>{cur=e.target.value;drawMet()});
 $('#hr').addEventListener('input',e=>{hi=+e.target.value;drawMet()});
 $('#now').addEventListener('click',()=>{hi=nowIdx();$('#hr').value=hi;drawMet()});
@@ -285,11 +330,11 @@ function buildWarn(){if(!times.length)return;const days=[...new Set(times.map(t=
   c.rlv=lvOf(c.rain,TH.rain);if(c.rlv>c.lv){c.lv=c.rlv;if(c.rh>=0)c.h=c.rh}return c};
  warn={days,pts:PTS.map((p,i)=>days.map(d=>cell(i,d)))};renderWarn()}
 function renderWarn(){const{days,pts}=warn;const dl=d=>new Date(d+'T12:00Z').toLocaleDateString(T.loc,{weekday:'short',day:'numeric',timeZone:'UTC'});
- let g=`<span></span>${days.map(d=>`<span class="wd">${esc(dl(d))}</span>`).join('')}`;
+ let g=`<span></span>${days.map((d,k)=>`<span class="wd">${esc(dl(d))}<span class="cf">${k<3?'●●●':k<5?'●●':'●'}</span></span>`).join('')}`;
  for(const[n,a,b]of rows()){g+=`<span class="wn">${esc(n)}</span>`;days.forEach((d,k)=>{let w=null,wi=a;for(let i=a;i<=b;i++){const c=pts[i][k];if(!w||c.lv>w.lv||(c.lv===w.lv&&(c.hs||0)>(w.hs||0))){w=c;wi=i}}
   g+=`<button class="wc" style="background:${WC[w.lv]};color:${w.lv?'#0b1433':'#a7b1d6'}" data-p="${wi}" data-h="${w.h}" title="${esc(PTS[wi].n+' · '+T.lv[w.lv]+' · '+T.wave+' '+(w.hs!=null?w.hs.toFixed(1):'–')+' '+T.m+' · '+T.wind+' '+(w.ws!=null?Math.round(w.ws):'–')+' '+T.ms)}"><span class="n">${w.hs!=null?w.hs.toFixed(1):'–'}</span></button>`})}
  $('#wgrid').innerHTML=g;
- let r=`<span></span>${days.map(d=>`<span class="wd">${esc(dl(d))}</span>`).join('')}`;
+ let r=`<span></span>${days.map((d,k)=>`<span class="wd">${esc(dl(d))}<span class="cf">${k<3?'●●●':k<5?'●●':'●'}</span></span>`).join('')}`;
  for(const[n,a,b]of rows()){r+=`<span class="wn">${esc(n)}</span>`;days.forEach((d,k)=>{let w=null,wi=a;for(let i=a;i<=b;i++){const c=pts[i][k];if(!w||c.rain>w.rain){w=c;wi=i}}
   const bg=w.rlv?WC[w.rlv]:w.rain>=1?'#3b4fd8':w.rain>=0.2?'#2c3c8f':WC[0];
   r+=`<button class="wc" style="background:${bg};color:${w.rlv?'#0b1433':w.rain>=0.2?'#fff':'#a7b1d6'}" data-p="${wi}" data-h="${w.rh>=0?w.rh:w.h}" data-v="rain" title="${esc(PTS[wi].n+' · '+T.rainT+' '+w.rain.toFixed(1)+' '+T.mm+' · '+T.popT+' '+Math.round(w.pop)+'%')}"><span class="n">${w.rain>=0.05?w.rain.toFixed(w.rain<10?1:0):'0'}</span></button>`})}
@@ -322,9 +367,9 @@ async function loadHot(){pill('dea','سواحل DE Africa …','wait');hotLayer.
   pill('dea','سواحل DE Africa ✓','ok');renderHot()}
  catch(e){pill('dea','تعذر الوصول لسواحل DE Africa','bad');$('#hlist').innerHTML='<li>تعذر الاتصال بخادم DE Africa ('+esc(e.message)+').</li>'}}
 const CERT={good:'جيدة','insufficient points':'نقاط غير كافية'};
-function popupHtml(h){const p=h.p;return `<b>${esc(place(h.lat,h.lon))}</b><br><b class="n">${p.rate_time>0?'+':''}${p.rate_time.toFixed(2)} م/سنة</b> <span class="n">± ${(1.96*p.se_time).toFixed(2)}</span> (ثقة 95%)<br><span class="n">p = ${p.sig_time.toFixed(3)}</span> · الثقة: ${esc(CERT[p.certainty]||p.certainty)}<br><span dir="ltr">${spark(p,160,36)}</span><br><button data-go="${hots.indexOf(h)}">عرض الصورة الفضائية</button>`}
+function popupHtml(h){const p=h.p;return `<b>${esc(place(h.lat,h.lon))}</b><br><b class="n">${p.rate_time>0?'+':''}${p.rate_time.toFixed(2)} م/سنة</b> <span class="n">± ${(1.96*p.se_time).toFixed(2)}</span> (ثقة 95%)<br><span class="n">p = ${p.sig_time.toFixed(3)}</span> · الثقة: ${esc(CERT[p.certainty]||p.certainty)}<br>${S2.per(2000,Math.max(...Object.keys(p).filter(k=>k.startsWith('dist_')).map(k=>+k.slice(5))),p.n)}<br><span dir="ltr">${spark(p,160,36)}</span><br><button data-go="${hots.indexOf(h)}">عرض الصورة الفضائية</button>`}
 function renderHot(){const thr=+$('#thr').value,sc=$('#scale').value,rad={1:7,2:6,3:4}[sc];hotLayer.clearLayers();
- for(const h of hots){h.c=cls(h.p,thr);L.circleMarker([h.lat,h.lon],{radius:h.c==='sev'?rad+2:rad,color:'#0b1433',weight:1,fillColor:COL[h.c],fillOpacity:h.c==='st'||h.c==='unc'?.45:.95}).bindPopup(()=>popupHtml(h)).bindTooltip(()=>place(h.lat,h.lon),{direction:'top',className:'lbl'}).addTo(hotLayer)}
+ for(const h of hots){h.c=cls(h.p,thr);L.circleMarker([h.lat,h.lon],{bubblingMouseEvents:false,radius:h.c==='sev'?rad+2:rad,color:'#0b1433',weight:1,fillColor:COL[h.c],fillOpacity:h.c==='st'||h.c==='unc'?.45:.95}).bindPopup(()=>popupHtml(h)).bindTooltip(()=>place(h.lat,h.lon),{direction:'top',className:'lbl'}).addTo(hotLayer)}
  const er=hots.filter(h=>h.c==='sev'||h.c==='ero').sort((a,b)=>a.p.rate_time-b.p.rate_time);
  $('#nEro').textContent=er.length;$('#nSev').textContent=er.filter(h=>h.c==='sev').length;
  $('#hlist').innerHTML=er.length?er.map((h,i)=>`<li tabindex="0" data-i="${hots.indexOf(h)}"><span class="rk">${i+1}</span><span><span class="nm">${esc(place(h.lat,h.lon))}</span><br><span class="sm n">${h.lat.toFixed(3)}°N ${h.lon.toFixed(3)}°E · ±${(1.96*h.p.se_time).toFixed(2)}</span><span dir="ltr" style="display:block">${spark(h.p)}</span></span><span class="rt ${h.c}"><span class="n">${h.p.rate_time.toFixed(2)}</span><br><span class="sm">م/سنة</span></span></li>`).join(''):'<li>لا توجد قطاعات تحقق هذا الحد.</li>'}
@@ -333,6 +378,24 @@ $('#hlist').addEventListener('keydown',e=>{if(e.key==='Enter'){const li=e.target
 map.on('popupopen',e=>{const b=e.popup.getElement().querySelector('[data-go]');if(b)b.addEventListener('click',()=>{map.closePopup();openHot(+b.dataset.go)})});
 $('#scale').addEventListener('change',loadHot);$('#thr').addEventListener('change',renderHot);
 function openHot(i){const h=hots[i];tab('img');map.flyTo([h.lat,h.lon],14,{duration:1.2});loadImage(h.lat,h.lon)}
+
+const S2={key:'مفتاح الخريطة',hotT:s=>`بؤر التغير (DE Africa، ${s})`,sev:'نحر شديد (≤ −2 م/سنة)',ero:t=>`نحر (≤ −${t} م/سنة)`,st:'مستقر أو اتجاه غير دال (p ≥ 0.05)',grow:t=>`تراكم/نمو (≥ +${t} م/سنة)`,unc:'بيانات غير كافية',hotNote:'المعدل من 2000 إلى 2025؛ اضغط على النقطة للتفاصيل.',rcT:'معدلات التغير كل 30 م (DE Africa)',rcNote:'اضغط على أي نقطة (عند التكبير 11+) لعرض قيمتها.',shT:'خطوط الشاطئ السنوية 2000–2025',myr:'م/سنة',ci:'ثقة 95%',p:'الدلالة p',cert:'الثقة',certs:{good:'جيدة','insufficient points':'نقاط غير كافية','likely rocky coastline':'غالبًا ساحل صخري','extreme value (> 200 m)':'قيمة متطرفة','high angular variability':'تذبذب اتجاه عالٍ','insufficient observations':'أرصاد غير كافية','offshore islands':'جزر بحرية'},nsm:'صافي الحركة 2000←الأحدث',sce:'مدى التذبذب',m:'م',minmax:'سنة أبعد موقع نحو البحر / نحو اليابسة',obs:'سنوات صالحة',period:'انحدار خطي لمواقع الخط السنوية 2000–2025 (خط الأساس = آخر سنة)',zoomIn:'قرّب الخريطة إلى المستوى 11 أو أكثر ثم اضغط على النقطة لعرض قيمتها.',upd:t=>`آخر تحديث للتوقعات: ${t} بتوقيت القاهرة · يُعاد الجلب تلقائيًا كل ساعة · ثقة التنبؤ: ●●● الأيام 1–3، ●● الأيام 4–5، ● الأيام 6–7`,per:(a,b,n)=>`الفترة ${a}–${b} · عدد نقاط القياس ${n}`};
+/* ---------- map legend + click-to-query DE Africa rates ---------- */
+const Lg=L.Control.extend({options:{position:'bottomright'},onAdd(){const d=L.DomUtil.create('div','lg');d.dir=document.documentElement.dir||'ltr';L.DomEvent.disableClickPropagation(d);L.DomEvent.disableScrollPropagation(d);this.d=d;return d}});
+const lg=new Lg().addTo(map);let lgOpen=true;
+function drawLegend(){const thr=+$('#thr').value;let h='';
+ if(map.hasLayer(hotLayer))h+=`<b>${S2.hotT($('#scale').selectedOptions[0].textContent)}</b>`+[['sev',S2.sev],['ero',S2.ero(thr)],['st',S2.st],['grow',S2.grow(thr)],['unc',S2.unc]].map(([k,t])=>`<div><i style="background:${COL[k]}"></i>${t}</div>`).join('')+`<div style="color:#a7b1d6">${S2.hotNote}</div>`;
+ if(map.hasLayer(rcWMS))h+=`<b>${S2.rcT}</b><img src="${GS}wms?REQUEST=GetLegendGraphic&VERSION=1.0.0&FORMAT=image/png&LAYER=${V}rates_of_change" alt=""><div style="color:#a7b1d6">${S2.rcNote}</div>`;
+ if(map.hasLayer(shWMS))h+=`<b>${S2.shT}</b><img src="${GS}wms?REQUEST=GetLegendGraphic&VERSION=1.0.0&FORMAT=image/png&LAYER=${V}shorelines_annual" alt="">`;
+ lg.d.innerHTML=h?`<details${lgOpen?' open':''}><summary>${S2.key}</summary>${h}</details>`:'';lg.d.style.display=h?'':'none';
+ lg.d.querySelector('details')?.addEventListener('toggle',e=>{lgOpen=e.target.open})}
+let lgT;map.on('layeradd layerremove',()=>{clearTimeout(lgT);lgT=setTimeout(drawLegend,150)});$('#thr').addEventListener('change',drawLegend);$('#scale').addEventListener('change',drawLegend);
+function rcHtml(p){const f=(v,d=2)=>v==null?'–':(+v).toFixed(d);return `<b class="n">${p.rate_time>0?'+':''}${f(p.rate_time)} ${S2.myr}</b> <span class="n">± ${f(1.96*p.se_time)}</span> (${S2.ci})<br>${S2.p}: <span class="n">${f(p.sig_time,3)}</span> · ${S2.cert}: ${esc(S2.certs[p.certainty]||p.certainty)}<br>${S2.nsm}: <span class="n">${f(p.nsm,1)} ${S2.m}</span> · ${S2.sce}: <span class="n">${f(p.sce,1)} ${S2.m}</span><br>${S2.minmax}: <span class="n">${p.max_year??'–'} / ${p.min_year??'–'}</span>${p.valid_obs!=null?` · ${S2.obs}: <span class="n">${p.valid_obs}</span>`:''}<br><span style="color:#5b6488">${S2.period}</span>`}
+map.on('click',async e=>{if(!map.hasLayer(rcWMS))return;if(map.getZoom()<11){L.popup().setLatLng(e.latlng).setContent(S2.zoomIn).openOn(map);return}
+ const t=14*360/(256*2**map.getZoom()),b=[e.latlng.lng-t,e.latlng.lat-t,e.latlng.lng+t,e.latlng.lat+t];
+ try{const j=await getJSON(wfs('rates_of_change',b)+'&maxFeatures=300',15000);if(!j.features?.length)return;let best=null,bd=1e9;
+  for(const f of j.features){const[x,y]=f.geometry.coordinates;const d=(x-e.latlng.lng)**2+(y-e.latlng.lat)**2;if(d<bd){bd=d;best=f}}
+  L.popup().setLatLng([best.geometry.coordinates[1],best.geometry.coordinates[0]]).setContent(rcHtml(best.properties)).openOn(map)}catch(err){}});
 
 /* ---------- Esri high-res capture date ---------- */
 let esriMeta='https://metadata.maptiles.arcgis.com/arcgis/rest/services/World_Imagery_Metadata_2026_r11/MapServer';
@@ -434,7 +497,7 @@ function waterline(){const{g,nd}=S,cols=g.cols,rows=g.rows,t=+$('#ndt').value,mi
  return out}
 function drawLines(){for(const l of[ndLines,shG,b00,rcG])if(l)aoiLayer.removeLayer(l);ndLines=shG=b00=rcG=null;if(!S.t)return;
  if($('#cRc').checked&&S.rc)rcG=L.layerGroup(S.rc.map(f=>{const p=f.properties,c=f.geometry.coordinates;const col=p.certainty!=='good'?'#5b6488':p.rate_time<=-2?'#e8452c':p.rate_time<=-0.5?'#f39a3b':p.rate_time>=0.5?'#4fc1c6':'#e9ecf5';
-  return L.circleMarker([c[1],c[0]],{radius:3,weight:0,fillColor:col,fillOpacity:.95}).bindPopup(`<b class="n">${p.rate_time.toFixed(2)} م/سنة</b> <span class="n">± ${(1.96*p.se_time).toFixed(2)}</span><br><span class="n">p = ${p.sig_time.toFixed(3)}</span> · الثقة: ${esc(CERT[p.certainty]||p.certainty)}<br>صافي الحركة من 2000 حتى آخر سنة: <span class="n">${p.nsm!=null?p.nsm.toFixed(1)+' م':'–'}</span>`)})).addTo(aoiLayer);
+  return L.circleMarker([c[1],c[0]],{bubblingMouseEvents:false,radius:3,weight:0,fillColor:col,fillOpacity:.95}).bindPopup(()=>rcHtml(p))})).addTo(aoiLayer);
  const st=f=>({color:f,weight:3,opacity:.95});
  if($('#c00').checked&&S.sh)b00=L.geoJSON({type:'FeatureCollection',features:S.sh.filter(f=>f.properties.year==='2000')},{style:{color:'#4fc1c6',weight:2.5,dashArray:'6 5'}}).addTo(aoiLayer);
  if($('#cSh').checked&&S.sh)shG=L.geoJSON({type:'FeatureCollection',features:S.sh.filter(f=>f.properties.year===$('#yr').value)},{style:st('#e8452c')}).bindTooltip(()=>'خط شاطئ DE Africa لعام '+$('#yr').value+' (منسوب 0 م)').addTo(aoiLayer);
@@ -452,7 +515,7 @@ $('#op').addEventListener('input',e=>{if(s2Ov)s2Ov.setOpacity(+e.target.value)})
 
 /* ---------- start ---------- */
 pill('stac','فهرس سنتينل-2: عند الطلب','');
-loadMet();loadHot();
+loadMet();loadHot();setInterval(loadMet,3600e3);setTimeout(drawLegend,500);
 }
 </script>
 </body>
