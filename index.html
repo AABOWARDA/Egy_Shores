@@ -105,7 +105,10 @@ button.wc{min-height:34px;padding:0;border-radius:5px;font-weight:700;font-size:
     <div class="wg" id="wgrid"><span class="wn">جارٍ الحساب…</span></div>
     <div class="wkey"><span><i style="background:#f7e463"></i>تنبيه</span><span><i style="background:#f39a3b"></i>تحذير</span><span><i style="background:#e8452c"></i>خطر</span><span>الرقم = أقصى ارتفاع موج (م) في القطاع. اضغط المربع للانتقال لوقت الذروة.</span></div>
     <ul class="wl" id="wlist"></ul>
-    <details class="note"><summary>حدود التحذير المستخدمة</summary>الموج Hs: تنبيه ≥ 2 م، تحذير ≥ 3 م، خطر ≥ 4 م. الرياح (10 م): ≥ 10.8 / 13.9 / 17.2 م/ث (بوفورت 6 / 7 / 8). الهبات: ≥ 17 / 22 / 28 م/ث. أمواج ≥ 2.5 م قادمة من الغرب حتى الشمال الشرقي نحو الشاطئ تُرفع إلى «تحذير» لخطر النحر. هذه حدود استرشادية قابلة للتعديل وليست تحذيرات رسمية؛ المرجع الرسمي هو الهيئة العامة للأرصاد الجوية.</details>
+    <h3 style="font-size:16px;margin-top:10px">الأمطار المتوقعة (مجموع اليوم بالمليمتر)</h3>
+    <div class="wg" id="rgrid"><span class="wn">جارٍ الحساب…</span></div>
+    <div class="wkey"><span><i style="background:#2c3c8f"></i>أمطار خفيفة</span><span><i style="background:#3b4fd8"></i>≥ 1 مم</span><span><i style="background:#f7e463"></i>≥ 10</span><span><i style="background:#f39a3b"></i>≥ 20</span><span><i style="background:#e8452c"></i>≥ 40 مم</span><span>مرّر الماوس لرؤية احتمال السقوط.</span></div>
+    <details class="note"><summary>حدود التحذير المستخدمة</summary>الموج Hs: تنبيه ≥ 2 م، تحذير ≥ 3 م، خطر ≥ 4 م. الرياح (10 م): ≥ 10.8 / 13.9 / 17.2 م/ث (بوفورت 6 / 7 / 8). الهبات: ≥ 17 / 22 / 28 م/ث. الأمطار (مجموع اليوم): ≥ 10 / 20 / 40 مم. أمواج ≥ 2.5 م قادمة من الغرب حتى الشمال الشرقي نحو الشاطئ تُرفع إلى «تحذير» لخطر النحر. هذه حدود استرشادية قابلة للتعديل وليست تحذيرات رسمية؛ المرجع الرسمي هو الهيئة العامة للأرصاد الجوية.</details>
     <div class="row"><label for="var">المتغير</label><select id="var"></select></div>
     <div class="row" style="display:block"><label for="hr">وقت التوقع: <b id="hrl" style="color:var(--ink)">جارٍ التحميل…</b></label><input type="range" id="hr" min="0" max="167" value="0" dir="ltr"><button class="ghost" id="now" style="margin-top:6px">الآن</button></div>
     <div><div class="legend" id="leg" style="transform:scaleX(-1)"></div><div class="lgl"><span id="lmin"></span><span id="lunit"></span><span id="lmax"></span></div></div>
@@ -212,6 +215,9 @@ const VARS={
  swell:{l:'ارتفاع موج السويل',api:'mr',k:'swell_wave_height',d:'swell_wave_direction',from:1,u:'م',min:0,max:3},
  sst:{l:'درجة حرارة سطح البحر',api:'mr',k:'sea_surface_temperature',u:'°م',min:14,max:30},
  sl:{l:'منسوب سطح البحر (مد + عرام، مرجع النموذج)',api:'mr',k:'sea_level_height_msl',u:'م',min:-0.6,max:0.2,dp:2},
+ rain:{l:'الأمطار (كل ساعة)',api:'wx',k:'precipitation',u:'مم',min:0,max:5,dp:1},
+ r24:{l:'مجموع الأمطار خلال 24 ساعة تالية',api:'wx',k:'precip_24h',u:'مم',min:0,max:30,dp:1},
+ pop:{l:'احتمال سقوط الأمطار',api:'wx',k:'precipitation_probability',u:'%',min:0,max:100},
  cur:{l:'التيار البحري',api:'mr',k:'ocean_current_velocity',d:'ocean_current_direction',from:0,u:'كم/س',min:0,max:2}
 };
 $('#var').innerHTML=Object.entries(VARS).map(([k,v])=>`<option value="${k}"${k==='wave'?' selected':''}>${esc(v.l)}</option>`).join('');
@@ -243,12 +249,12 @@ function drawChart(){const c=VARS[cur];if(sel==null||!times.length){chart.innerH
 const ro=new ResizeObserver(drawChart);ro.observe(chart);
 async function loadMet(){pill('met','Open-Meteo …','wait');
  const la=PTS.map(p=>p.lat).join(','),lo=PTS.map(p=>p.lon).join(',');
- const kw=['temperature_2m','relative_humidity_2m','pressure_msl','wind_speed_10m','wind_direction_10m','wind_gusts_10m'];
+ const kw=['temperature_2m','relative_humidity_2m','pressure_msl','wind_speed_10m','wind_direction_10m','wind_gusts_10m','precipitation','precipitation_probability'];
  const km=['wave_height','wave_direction','wave_period','swell_wave_height','swell_wave_direction','sea_surface_temperature','sea_level_height_msl','ocean_current_velocity','ocean_current_direction'];
  const [a,b]=await Promise.allSettled([
   getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&hourly=${kw}&wind_speed_unit=ms&forecast_days=7&timezone=Africa%2FCairo`),
   getJSON(`https://marine-api.open-meteo.com/v1/marine?latitude=${la}&longitude=${lo}&hourly=${km}&forecast_days=7&timezone=Africa%2FCairo`)]);
- if(a.status==='fulfilled')met.wx=[].concat(a.value);if(b.status==='fulfilled')met.mr=[].concat(b.value);
+ if(a.status==='fulfilled'){met.wx=[].concat(a.value);for(const p of met.wx){const r=p.hourly?.precipitation||[];p.hourly.precip_24h=r.map((v,i)=>{let s=0,n=0;for(let j=i;j<Math.min(r.length,i+24);j++)if(r[j]!=null){s+=r[j];n++}return n?s:null})}}if(b.status==='fulfilled')met.mr=[].concat(b.value);
  const any=met.wx||met.mr;times=(met.wx||met.mr||[])[0]?.hourly?.time||[];
  pill('met',any?(a.status==='fulfilled'&&b.status==='fulfilled'?'Open-Meteo ✓':'Open-Meteo جزئي'):'تعذر Open-Meteo',any?(a.status===b.status?'ok':'wait'):'bad');
  if(!any)return;$('#hr').max=times.length-1;hi=nowIdx();$('#hr').value=hi;drawMet();buildWarn()}
@@ -256,34 +262,42 @@ $('#var').addEventListener('change',e=>{cur=e.target.value;drawMet()});
 $('#hr').addEventListener('input',e=>{hi=+e.target.value;drawMet()});
 $('#now').addEventListener('click',()=>{hi=nowIdx();$('#hr').value=hi;drawMet()});
 
-const T={loc:'ar-EG-u-nu-latn',lv:['لا تحذير','تنبيه','تحذير','خطر'],dirs:['الشمال','الشمال الشرقي','الشرق','الجنوب الشرقي','الجنوب','الجنوب الغربي','الغرب','الشمال الغربي'],sect:[['السلوم – العلمين',0,6],['مارينا – أبو قير',7,10],['رشيد – البرلس',11,12],['بلطيم – المنزلة',13,16],['بورسعيد – رفح',17,20]],wave:'موج',wind:'رياح',m:'م',ms:'م/ث',sep:'، ',waveUp:'أمواج حتى',windUp:'رياح حتى',from:'من',ero:'أمواج نحو الشاطئ: خطر نحر وطغيان على الشواطئ المنخفضة',none:'لا توجد تحذيرات (مستوى «تحذير» أو أعلى) خلال الأيام السبعة القادمة.',pill:'أعلى مستوى خلال 72 ساعة'};
+const T={loc:'ar-EG-u-nu-latn',lv:['لا تحذير','تنبيه','تحذير','خطر'],dirs:['الشمال','الشمال الشرقي','الشرق','الجنوب الشرقي','الجنوب','الجنوب الغربي','الغرب','الشمال الغربي'],sect:[['السلوم – العلمين',0,6],['مارينا – أبو قير',7,10],['رشيد – البرلس',11,12],['بلطيم – المنزلة',13,16],['بورسعيد – رفح',17,20]],wave:'موج',wind:'رياح',m:'م',ms:'م/ث',sep:'، ',waveUp:'أمواج حتى',windUp:'رياح حتى',from:'من',ero:'أمواج نحو الشاطئ: خطر نحر وطغيان على الشواطئ المنخفضة',rainT:'أمطار اليوم',popT:'أقصى احتمال',mm:'مم',mmd:'مم/يوم',rainUp:'أمطار حتى',none:'لا توجد تحذيرات (مستوى «تحذير» أو أعلى) خلال الأيام السبعة القادمة.',pill:'أعلى مستوى خلال 72 ساعة'};
 /* ---------- warnings (indicative thresholds, editable in TH) ---------- */
-const TH={wave:[2,3,4],wind:[10.8,13.9,17.2],gust:[17,22,28],ero:2.5};
+const TH={wave:[2,3,4],wind:[10.8,13.9,17.2],gust:[17,22,28],ero:2.5,rain:[10,20,40]};
 const WC=['#24336a','#f7e463','#f39a3b','#e8452c'];
 const lvOf=(v,a)=>v==null?0:v>=a[2]?3:v>=a[1]?2:v>=a[0]?1:0;
 const dirTxt=d=>d==null?'':T.dirs[Math.round((((d%360)+360)%360)/45)%8];
 let warn=null;
 function buildWarn(){if(!times.length)return;const days=[...new Set(times.map(t=>t.slice(0,10)))].slice(0,7);
- const cell=(i,d)=>{const wx=met.wx?.[i]?.hourly||{},mr=met.mr?.[i]?.hourly||{};const c={lv:0,h:-1,hs:null,ws:null,gs:null,wd:null,ero:false};let sc=-1;
+ const cell=(i,d)=>{const wx=met.wx?.[i]?.hourly||{},mr=met.mr?.[i]?.hourly||{};const c={lv:0,h:-1,hs:null,ws:null,gs:null,wd:null,ero:false,rain:0,pop:0,rh:-1};let sc=-1,rmax=-1;
   times.forEach((t,h)=>{if(!t.startsWith(d))return;const hs=mr.wave_height?.[h],ws=wx.wind_speed_10m?.[h],gs=wx.wind_gusts_10m?.[h],wd=mr.wave_direction?.[h];
    const e=hs!=null&&hs>=TH.ero&&wd!=null&&(wd>=270||wd<=60);/* onshore waves on a north-facing coast */
    const l=Math.max(lvOf(hs,TH.wave),lvOf(ws,TH.wind),lvOf(gs,TH.gust),e?2:0);
    if(hs!=null&&(c.hs==null||hs>c.hs)){c.hs=hs;c.wd=wd}if(ws!=null&&(c.ws==null||ws>c.ws))c.ws=ws;if(gs!=null&&(c.gs==null||gs>c.gs))c.gs=gs;if(e)c.ero=true;
-   const s=l*100+(hs||0)*10+(ws||0)/10;if(s>sc){sc=s;c.lv=l;c.h=h}});return c};
+   const pr=wx.precipitation?.[h];if(pr!=null){c.rain+=pr;if(pr>rmax){rmax=pr;c.rh=h}}const pp=wx.precipitation_probability?.[h];if(pp!=null&&pp>c.pop)c.pop=pp;
+   const s=l*100+(hs||0)*10+(ws||0)/10;if(s>sc){sc=s;c.lv=l;c.h=h}});
+  c.rlv=lvOf(c.rain,TH.rain);if(c.rlv>c.lv){c.lv=c.rlv;if(c.rh>=0)c.h=c.rh}return c};
  warn={days,pts:PTS.map((p,i)=>days.map(d=>cell(i,d)))};renderWarn()}
 function renderWarn(){const{days,pts}=warn;const dl=d=>new Date(d+'T12:00Z').toLocaleDateString(T.loc,{weekday:'short',day:'numeric',timeZone:'UTC'});
  let g=`<span></span>${days.map(d=>`<span class="wd">${esc(dl(d))}</span>`).join('')}`;
  for(const[n,a,b]of T.sect){g+=`<span class="wn">${esc(n)}</span>`;days.forEach((d,k)=>{let w=null,wi=a;for(let i=a;i<=b;i++){const c=pts[i][k];if(!w||c.lv>w.lv||(c.lv===w.lv&&(c.hs||0)>(w.hs||0))){w=c;wi=i}}
   g+=`<button class="wc" style="background:${WC[w.lv]};color:${w.lv?'#0b1433':'#a7b1d6'}" data-p="${wi}" data-h="${w.h}" title="${esc(PTS[wi].n+' · '+T.lv[w.lv]+' · '+T.wave+' '+(w.hs!=null?w.hs.toFixed(1):'–')+' '+T.m+' · '+T.wind+' '+(w.ws!=null?Math.round(w.ws):'–')+' '+T.ms)}"><span class="n">${w.hs!=null?w.hs.toFixed(1):'–'}</span></button>`})}
  $('#wgrid').innerHTML=g;
+ let r=`<span></span>${days.map(d=>`<span class="wd">${esc(dl(d))}</span>`).join('')}`;
+ for(const[n,a,b]of T.sect){r+=`<span class="wn">${esc(n)}</span>`;days.forEach((d,k)=>{let w=null,wi=a;for(let i=a;i<=b;i++){const c=pts[i][k];if(!w||c.rain>w.rain){w=c;wi=i}}
+  const bg=w.rlv?WC[w.rlv]:w.rain>=1?'#3b4fd8':w.rain>=0.2?'#2c3c8f':WC[0];
+  r+=`<button class="wc" style="background:${bg};color:${w.rlv?'#0b1433':w.rain>=0.2?'#fff':'#a7b1d6'}" data-p="${wi}" data-h="${w.rh>=0?w.rh:w.h}" data-v="rain" title="${esc(PTS[wi].n+' · '+T.rainT+' '+w.rain.toFixed(1)+' '+T.mm+' · '+T.popT+' '+Math.round(w.pop)+'%')}"><span class="n">${w.rain>=0.05?w.rain.toFixed(w.rain<10?1:0):'0'}</span></button>`})}
+ $('#rgrid').innerHTML=r;
  const lines=[];days.forEach((d,k)=>{for(const L of[3,2]){const ix=PTS.map((p,i)=>i).filter(i=>pts[i][k].lv===L);if(!ix.length)continue;
   const hs=Math.max(...ix.map(i=>pts[i][k].hs??0)),ws=Math.max(...ix.map(i=>pts[i][k].ws??0)),top=ix.reduce((x,i)=>(pts[i][k].hs??0)>(pts[x][k].hs??0)?i:x,ix[0]);
-  const ero=ix.some(i=>pts[i][k].ero);
-  lines.push(`<li><b style="color:${WC[L]}">${esc(T.lv[L])}</b> · ${esc(dl(d))}: ${esc(ix.map(i=>PTS[i].n).join(T.sep))} — ${esc(T.waveUp)} <span class="n">${hs.toFixed(1)} ${esc(T.m)}</span>${pts[top][k].wd!=null?' '+esc(T.from)+' '+esc(dirTxt(pts[top][k].wd)):''}${T.sep}${esc(T.windUp)} <span class="n">${Math.round(ws)} ${esc(T.ms)}</span>${ero?T.sep+esc(T.ero):''}</li>`)}});
+  const ero=ix.some(i=>pts[i][k].ero);const rn=Math.max(...ix.map(i=>pts[i][k].rain));
+  lines.push(`<li><b style="color:${WC[L]}">${esc(T.lv[L])}</b> · ${esc(dl(d))}: ${esc(ix.map(i=>PTS[i].n).join(T.sep))} — ${esc(T.waveUp)} <span class="n">${hs.toFixed(1)} ${esc(T.m)}</span>${pts[top][k].wd!=null?' '+esc(T.from)+' '+esc(dirTxt(pts[top][k].wd)):''}${T.sep}${esc(T.windUp)} <span class="n">${Math.round(ws)} ${esc(T.ms)}</span>${rn>=TH.rain[0]?T.sep+esc(T.rainUp)+' <span class="n">'+rn.toFixed(0)+' '+esc(T.mmd)+'</span>':''}${ero?T.sep+esc(T.ero):''}</li>`)}});
  $('#wlist').innerHTML=lines.length?lines.join(''):`<li>${esc(T.none)}</li>`;
  let m=0;for(const p of pts)for(const c of p.slice(0,3))m=Math.max(m,c.lv);pill('warn',T.pill+': '+T.lv[m],m>=2?'bad':m===1?'wait':'ok')}
-$('#wgrid').addEventListener('click',e=>{const b=e.target.closest('button[data-h]');if(!b||+b.dataset.h<0)return;hi=+b.dataset.h;sel=+b.dataset.p;$('#hr').value=hi;
- if(!VARS[cur].k.startsWith('wave')&&!VARS[cur].k.startsWith('wind')){cur='wave';$('#var').value='wave'}drawMet();map.panTo([PTS[sel].lat,PTS[sel].lon])});
+const wclick=e=>{const b=e.target.closest('button[data-h]');if(!b||+b.dataset.h<0)return;hi=+b.dataset.h;sel=+b.dataset.p;$('#hr').value=hi;
+ if(b.dataset.v==='rain'){cur='r24';$('#var').value='r24'}else if(!VARS[cur].k.startsWith('wave')&&!VARS[cur].k.startsWith('wind')){cur='wave';$('#var').value='wave'}drawMet();map.panTo([PTS[sel].lat,PTS[sel].lon])};
+$('#wgrid').addEventListener('click',wclick);$('#rgrid').addEventListener('click',wclick);
 
 /* ---------- places ---------- */
 const PLACES=[['السلوم',31.56,25.15],['سيدي براني',31.61,25.92],['مرسى مطروح',31.35,27.24],['رأس الحكمة',31.21,27.95],['الضبعة',31.03,28.44],['سيدي عبد الرحمن',30.97,28.70],['العلمين',30.83,28.95],['مارينا العلمين',30.83,29.07],['العجمي',31.10,29.75],['الإسكندرية',31.20,29.92],['المنتزه',31.29,30.02],['أبو قير',31.32,30.07],['إدكو',31.33,30.25],['رأس رشيد',31.46,30.36],['برج مغيزل',31.47,30.45],['بوغاز البرلس',31.58,30.95],['بلطيم',31.59,31.09],['جمصة',31.52,31.45],['دمياط الجديدة',31.46,31.68],['رأس البر',31.52,31.84],['ساحل المنزلة',31.42,32.05],['بورسعيد',31.27,32.30],['شرق بورسعيد',31.20,32.45],['البردويل',31.20,33.10],['العريش',31.15,33.80],['رفح',31.30,34.22]];
