@@ -72,6 +72,13 @@ aside{display:flex;flex-direction:column;border-right:1px solid var(--line);over
 input[type=range]{width:100%;accent-color:var(--yel)}
 .chk{display:flex;gap:8px;align-items:center;font-size:14px;margin:6px 0}
 .chk input{width:18px;height:18px;accent-color:var(--yel)}
+.wg{display:grid;grid-template-columns:minmax(0,1.7fr) repeat(7,minmax(0,1fr));gap:3px;align-items:center;margin:8px 0 4px}
+.wd{text-align:center;color:var(--mute);font-size:11px;line-height:1.2}
+.wn{font-size:12px;line-height:1.2}
+button.wc{min-height:34px;padding:0;border-radius:5px;font-weight:700;font-size:12px}
+.wkey{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--mute);margin:4px 0}
+.wkey i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:middle;margin-inline-end:4px}
+.wl{list-style:none;padding:0;margin:6px 0 4px;font-size:14px}.wl li{padding:6px 0;border-bottom:1px solid var(--line)}
 .mi{background:none;border:0}
 .mk{position:relative;width:46px;height:46px}
 .mk svg{position:absolute;inset:0;width:46px;height:46px}
@@ -89,6 +96,11 @@ input[type=range]{width:100%;accent-color:var(--yel)}
 
   <section class="panel on" id="p-met">
     <h2 style="font-size:20px">Coastal conditions, 7-day forecast</h2>
+    <h3 style="font-size:16px;margin-top:4px">Warnings for the next 7 days</h3>
+    <div class="wg" id="wgrid"><span class="wn">Computing…</span></div>
+    <div class="wkey"><span><i style="background:#f7e463"></i>Advisory</span><span><i style="background:#f39a3b"></i>Warning</span><span><i style="background:#e8452c"></i>Danger</span><span>Number = highest wave height (m) in the sector. Click a cell to jump to the peak hour.</span></div>
+    <ul class="wl" id="wlist"></ul>
+    <details class="note"><summary>Thresholds used</summary>Waves Hs: advisory ≥ 2 m, warning ≥ 3 m, danger ≥ 4 m. Wind (10 m): ≥ 10.8 / 13.9 / 17.2 m/s (Beaufort 6 / 7 / 8). Gusts: ≥ 17 / 22 / 28 m/s. Waves ≥ 2.5 m arriving onshore (from W through NE) are raised to Warning for erosion risk. Indicative and adjustable, not official warnings; the official source is the Egyptian Meteorological Authority.</details>
     <div class="row"><label for="var">Variable</label><select id="var"></select></div>
     <div class="row" style="display:block"><label for="hr">Forecast time: <b id="hrl" style="color:var(--ink)">loading…</b></label><input type="range" id="hr" min="0" max="167" value="0"><button class="ghost" id="now" style="margin-top:6px">Now</button></div>
     <div><div class="legend" id="leg"></div><div class="lgl"><span id="lmin"></span><span id="lunit"></span><span id="lmax"></span></div></div>
@@ -230,10 +242,39 @@ async function loadMet(){pill('met','Open-Meteo …','wait');
  if(a.status==='fulfilled')met.wx=[].concat(a.value);if(b.status==='fulfilled')met.mr=[].concat(b.value);
  const any=met.wx||met.mr;times=(met.wx||met.mr||[])[0]?.hourly?.time||[];
  pill('met',any?(a.status==='fulfilled'&&b.status==='fulfilled'?'Open-Meteo ✓':'Open-Meteo partial'):'Open-Meteo failed',any?(a.status===b.status?'ok':'wait'):'bad');
- if(!any)return;$('#hr').max=times.length-1;hi=nowIdx();$('#hr').value=hi;drawMet()}
+ if(!any)return;$('#hr').max=times.length-1;hi=nowIdx();$('#hr').value=hi;drawMet();buildWarn()}
 $('#var').addEventListener('change',e=>{cur=e.target.value;drawMet()});
 $('#hr').addEventListener('input',e=>{hi=+e.target.value;drawMet()});
 $('#now').addEventListener('click',()=>{hi=nowIdx();$('#hr').value=hi;drawMet()});
+
+const T={loc:'en-GB',lv:['No warning','Advisory','Warning','Danger'],dirs:['N','NE','E','SE','S','SW','W','NW'],sect:[['Sallum – El Alamein',0,6],['Marina – Abu Qir',7,10],['Rosetta – Burullus',11,12],['Baltim – Manzala',13,16],['Port Said – Rafah',17,20]],wave:'waves',wind:'wind',m:'m',ms:'m/s',sep:', ',waveUp:'waves up to',windUp:'wind up to',from:'from',ero:'onshore waves: erosion and overtopping risk on low beaches',none:'No warnings (Warning level or above) in the next 7 days.',pill:'Highest level, next 72 h'};
+/* ---------- warnings (indicative thresholds, editable in TH) ---------- */
+const TH={wave:[2,3,4],wind:[10.8,13.9,17.2],gust:[17,22,28],ero:2.5};
+const WC=['#24336a','#f7e463','#f39a3b','#e8452c'];
+const lvOf=(v,a)=>v==null?0:v>=a[2]?3:v>=a[1]?2:v>=a[0]?1:0;
+const dirTxt=d=>d==null?'':T.dirs[Math.round((((d%360)+360)%360)/45)%8];
+let warn=null;
+function buildWarn(){if(!times.length)return;const days=[...new Set(times.map(t=>t.slice(0,10)))].slice(0,7);
+ const cell=(i,d)=>{const wx=met.wx?.[i]?.hourly||{},mr=met.mr?.[i]?.hourly||{};const c={lv:0,h:-1,hs:null,ws:null,gs:null,wd:null,ero:false};let sc=-1;
+  times.forEach((t,h)=>{if(!t.startsWith(d))return;const hs=mr.wave_height?.[h],ws=wx.wind_speed_10m?.[h],gs=wx.wind_gusts_10m?.[h],wd=mr.wave_direction?.[h];
+   const e=hs!=null&&hs>=TH.ero&&wd!=null&&(wd>=270||wd<=60);/* onshore waves on a north-facing coast */
+   const l=Math.max(lvOf(hs,TH.wave),lvOf(ws,TH.wind),lvOf(gs,TH.gust),e?2:0);
+   if(hs!=null&&(c.hs==null||hs>c.hs)){c.hs=hs;c.wd=wd}if(ws!=null&&(c.ws==null||ws>c.ws))c.ws=ws;if(gs!=null&&(c.gs==null||gs>c.gs))c.gs=gs;if(e)c.ero=true;
+   const s=l*100+(hs||0)*10+(ws||0)/10;if(s>sc){sc=s;c.lv=l;c.h=h}});return c};
+ warn={days,pts:PTS.map((p,i)=>days.map(d=>cell(i,d)))};renderWarn()}
+function renderWarn(){const{days,pts}=warn;const dl=d=>new Date(d+'T12:00Z').toLocaleDateString(T.loc,{weekday:'short',day:'numeric',timeZone:'UTC'});
+ let g=`<span></span>${days.map(d=>`<span class="wd">${esc(dl(d))}</span>`).join('')}`;
+ for(const[n,a,b]of T.sect){g+=`<span class="wn">${esc(n)}</span>`;days.forEach((d,k)=>{let w=null,wi=a;for(let i=a;i<=b;i++){const c=pts[i][k];if(!w||c.lv>w.lv||(c.lv===w.lv&&(c.hs||0)>(w.hs||0))){w=c;wi=i}}
+  g+=`<button class="wc" style="background:${WC[w.lv]};color:${w.lv?'#0b1433':'#a7b1d6'}" data-p="${wi}" data-h="${w.h}" title="${esc(PTS[wi].n+' · '+T.lv[w.lv]+' · '+T.wave+' '+(w.hs!=null?w.hs.toFixed(1):'–')+' '+T.m+' · '+T.wind+' '+(w.ws!=null?Math.round(w.ws):'–')+' '+T.ms)}"><span class="n">${w.hs!=null?w.hs.toFixed(1):'–'}</span></button>`})}
+ $('#wgrid').innerHTML=g;
+ const lines=[];days.forEach((d,k)=>{for(const L of[3,2]){const ix=PTS.map((p,i)=>i).filter(i=>pts[i][k].lv===L);if(!ix.length)continue;
+  const hs=Math.max(...ix.map(i=>pts[i][k].hs??0)),ws=Math.max(...ix.map(i=>pts[i][k].ws??0)),top=ix.reduce((x,i)=>(pts[i][k].hs??0)>(pts[x][k].hs??0)?i:x,ix[0]);
+  const ero=ix.some(i=>pts[i][k].ero);
+  lines.push(`<li><b style="color:${WC[L]}">${esc(T.lv[L])}</b> · ${esc(dl(d))}: ${esc(ix.map(i=>PTS[i].n).join(T.sep))} — ${esc(T.waveUp)} <span class="n">${hs.toFixed(1)} ${esc(T.m)}</span>${pts[top][k].wd!=null?' '+esc(T.from)+' '+esc(dirTxt(pts[top][k].wd)):''}${T.sep}${esc(T.windUp)} <span class="n">${Math.round(ws)} ${esc(T.ms)}</span>${ero?T.sep+esc(T.ero):''}</li>`)}});
+ $('#wlist').innerHTML=lines.length?lines.join(''):`<li>${esc(T.none)}</li>`;
+ let m=0;for(const p of pts)for(const c of p.slice(0,3))m=Math.max(m,c.lv);pill('warn',T.pill+': '+T.lv[m],m>=2?'bad':m===1?'wait':'ok')}
+$('#wgrid').addEventListener('click',e=>{const b=e.target.closest('button[data-h]');if(!b||+b.dataset.h<0)return;hi=+b.dataset.h;sel=+b.dataset.p;$('#hr').value=hi;
+ if(!VARS[cur].k.startsWith('wave')&&!VARS[cur].k.startsWith('wind')){cur='wave';$('#var').value='wave'}drawMet();map.panTo([PTS[sel].lat,PTS[sel].lon])});
 
 /* ---------- places ---------- */
 const PLACES=[['Sallum',31.56,25.15],['Sidi Barrani',31.61,25.92],['Marsa Matruh',31.35,27.24],['Ras El Hekma',31.21,27.95],['El Dabaa',31.03,28.44],['Sidi Abdel Rahman',30.97,28.70],['El Alamein',30.83,28.95],['Marina El Alamein',30.83,29.07],['El Agami',31.10,29.75],['Alexandria',31.20,29.92],['Montaza',31.29,30.02],['Abu Qir',31.32,30.07],['Edku',31.33,30.25],['Rosetta promontory',31.46,30.36],['Burg Migheizil',31.47,30.45],['Burullus inlet',31.58,30.95],['Baltim',31.59,31.09],['Gamasa',31.52,31.45],['New Damietta',31.46,31.68],['Ras El Bar (Damietta promontory)',31.52,31.84],['Manzala coast',31.42,32.05],['Port Said',31.27,32.30],['East Port Said',31.20,32.45],['Bardawil',31.20,33.10],['El Arish',31.15,33.80],['Rafah',31.30,34.22]];
