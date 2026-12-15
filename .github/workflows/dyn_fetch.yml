@@ -1,0 +1,32 @@
+name: Fetch coastal-dynamics inputs
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: "all | waves | dea | osm"
+        default: "all"
+permissions:
+  contents: write
+concurrency:
+  group: dyn_fetch
+  cancel-in-progress: false
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install numpy osmium
+      - run: python scripts/dyn_fetch.py
+        timeout-minutes: 320
+        env:
+          ONLY: ${{ github.event.inputs.only || 'all' }}
+      - if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add data/raw || true
+          git diff --cached --quiet || (git commit -m "Coastal-dynamics raw inputs" && git pull --rebase -X theirs && git push)
