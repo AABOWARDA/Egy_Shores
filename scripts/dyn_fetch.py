@@ -267,9 +267,10 @@ def fetch_osm():
 
 
 if __name__ == "__main__":
-    if ONLY in ("all", "dea"):
+    do = {"dea", "osm", "waves"} if ONLY == "all" else set(ONLY.split(","))
+    if "dea" in do:
         fetch_dea()
-    if ONLY in ("all", "osm"):
+    if "osm" in do:
         fetch_osm()
-    if ONLY in ("all", "waves"):
+    if "waves" in do:
         fetch_waves()
