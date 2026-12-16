@@ -119,6 +119,7 @@ button.dmd.on{outline:2px solid var(--yel)}
     <button role="tab" id="t-met" aria-selected="true">Met-ocean</button>
     <button role="tab" id="t-hot" aria-selected="false">Erosion</button>
     <button role="tab" id="t-dm" aria-selected="false">Damage</button>
+    <button role="tab" id="t-dy" aria-selected="false">Sand & structures</button>
     <button role="tab" id="t-img" aria-selected="false">Image</button>
     <button role="tab" id="t-nw" aria-selected="false">Nawat &amp; news</button>
     <button role="tab" id="t-src" aria-selected="false">Sources</button>
@@ -170,6 +171,30 @@ button.dmd.on{outline:2px solid var(--yel)}
       <p><b>Vulnerability:</b> significant erosion rate (DE Africa), beach width (distance to the first building or road), low land behind the beach (under 1.5 and 3 m), slightly reduced where protection structures exist.</p>
       <p><b>Level:</b> severity (1–3) × consequence (1–3) matrix, in the style of WMO impact-based warnings.</p>
       <p><b>Limits:</b> the Copernicus DEM is a surface model (includes buildings) with metre-level vertical error; beach slope is estimated from it; OSM buildings are incomplete in places; forecasts are at points about 8 km offshore; thresholds are not yet calibrated against past events. Use it to set priorities and prepare, not to estimate losses.</p>
+    </details>
+  </section>
+  <section class="panel" id="p-dy">
+    <h2 style="font-size:20px">Longshore sand transport and the effect of structures</h2>
+    <p class="note" id="dyUpd" style="margin-top:4px">Loading…</p>
+    <p class="note">Waves arriving at an angle drive a current along the shore that moves sand. Where transport increases in its direction of travel the beach erodes; where it decreases, sand accumulates. Structures that interrupt it trap sand on the updrift side and starve the downdrift side. Arrows show the direction and size of sand transport; dot colour is the shoreline change implied by the transport gradient.</p>
+    <div class="row"><label for="dyMode">Period</label><select id="dyMode"><option value="clim">Annual mean 2000–2025</option><option value="win">Winter (Dec–Mar)</option></select></div>
+    <div class="key"><span><i style="background:#e8452c;border:0;height:10px"></i>Erosion</span><span><i style="background:#f39a3b;border:0;height:10px"></i>Slight erosion</span><span><i style="background:#e9ecf5;border:0;height:10px"></i>Balanced</span><span><i style="background:#4fc1c6;border:0;height:10px"></i>Accretion</span><span>Arrow: sand transport direction, length by volume</span></div>
+    <h3 style="font-size:16px;margin-top:12px">Does the model agree with what was observed?</h3>
+    <div class="big" id="dyVal"></div>
+    <p class="note" id="dyValNote"></p>
+    <h3 style="font-size:16px;margin-top:12px">Structures and their effect on the shoreline (2000–2025)</h3>
+    <div class="row"><label for="dyF">Show</label><select id="dyF"><option value="1" selected>Clear or possible effect</option><option value="2">Clear effect only</option><option value="all">All structures</option></select></div>
+    <p class="note" style="margin:0 0 6px">For each structure (breakwater, groyne, pier, port, industrial site on the beach) we compare the shoreline updrift and downdrift (1.5 km each side) with a control stretch 3–6 km away, and look for a year when the trend changed. Click a row for the chart.</p>
+    <ul class="dml" id="dyList"><li>Loading…</li></ul>
+    <h3 style="font-size:16px;margin-top:12px">Case studies</h3>
+    <div id="dyCase"></div>
+    <details class="note"><summary>Method, sources and limits</summary>
+      <p><b>Waves:</b> ERA5-Ocean reanalysis (Copernicus / ECMWF) via Open-Meteo, hourly 2000–2025 at points about 25 km offshore (0.5° grid; number of points used is shown with the agreement summary above). Forecasts: Open-Meteo marine API at 48 points.</p>
+      <p><b>Shoreline:</b> DE Africa annual shorelines and 30 m rates-of-change points (2000–2025), chained into a continuous line every 100 m and smoothed to get shore orientation.</p>
+      <p><b>Sand transport:</b> CERC formula (US Shore Protection Manual, K = 0.39) in its deep-water form for straight parallel contours (Ashton &amp; Murray 2006): Q ∝ H<sup>2.4</sup> T<sup>0.2</sup> cos<sup>1.2</sup>φ sin φ, φ = wave angle to the shore normal. Directions blocked from the sea (headlands and structures within 25 km) are excluded.</p>
+      <p><b>Predicted change:</b> sediment continuity, dy/dt = −(1/D) dQ/dx, D = closure depth (Hallermeier 1981) + beach crest height; compared with DE Africa observed rates to calibrate the transport coefficient.</p>
+      <p><b>Structures:</b> OpenStreetMap. Effect: updrift vs downdrift shoreline trends against a control stretch, with a change-point test (segmented regression, F test with Bonferroni correction).</p>
+      <p><b>Limits:</b> no wave diffraction around structures, no refraction over irregular bathymetry, no wind-driven currents, no sediment sources (drains, nourishment). Without detailed bathymetry, results in bays and harbours are approximate. Structure statistics do not prove causation on their own; they show where field checks are needed.</p>
     </details>
   </section>
   <section class="panel" id="p-img">
@@ -284,8 +309,8 @@ L.control.scale({imperial:false}).addTo(map);
 const zc=()=>map.getContainer().classList.toggle('zlo',map.getZoom()<8);map.on('zoomend',zc);zc();
 
 /* ---------- tabs ---------- */
-const tabs=['met','hot','dm','img','nw','src'];
-function tab(k){if(k==='dm'&&!map.hasLayer(dmLayer))dmLayer.addTo(map);for(const t of tabs){$('#t-'+t).setAttribute('aria-selected',t===k);$('#p-'+t).classList.toggle('on',t===k)}if(k==='met')drawChart()}
+const tabs=['met','hot','dm','dy','img','nw','src'];
+function tab(k){if(k==='dm'&&!map.hasLayer(dmLayer))dmLayer.addTo(map);if(k==='dy'){if(!map.hasLayer(dyLayer))dyLayer.addTo(map);if(!map.hasLayer(dyStLayer))dyStLayer.addTo(map)}for(const t of tabs){$('#t-'+t).setAttribute('aria-selected',t===k);$('#p-'+t).classList.toggle('on',t===k)}if(k==='met')drawChart()}
 for(const t of tabs)$('#t-'+t).addEventListener('click',()=>tab(t));
 
 /* ---------- colour helpers ---------- */
@@ -347,7 +372,7 @@ async function loadMet(){pill('met','Open-Meteo …','wait');
  if(a.status==='fulfilled'){met.wx=[].concat(a.value);for(const p of met.wx){const r=p.hourly?.precipitation||[];p.hourly.precip_24h=r.map((v,i)=>{let s=0,n=0;for(let j=i;j<Math.min(r.length,i+24);j++)if(r[j]!=null){s+=r[j];n++}return n?s:null})}}if(b.status==='fulfilled')met.mr=[].concat(b.value);
  const any=met.wx||met.mr;times=(met.wx||met.mr||[])[0]?.hourly?.time||[];
  pill('met',any?(a.status==='fulfilled'&&b.status==='fulfilled'?'Open-Meteo ✓':'Open-Meteo partial'):'Open-Meteo failed',any?(a.status===b.status?'ok':'wait'):'bad');
- if(!any)return;$('#hr').max=times.length-1;hi=nowIdx();$('#hr').value=hi;drawMet();buildWarn();computeDM();$('#wupd').textContent=S2.upd(new Date().toLocaleTimeString(T.loc,{hour:'2-digit',minute:'2-digit',timeZone:'Africa/Cairo'}))}
+ if(!any)return;$('#hr').max=times.length-1;hi=nowIdx();$('#hr').value=hi;drawMet();buildWarn();dyModes();dyFc();computeDM();$('#wupd').textContent=S2.upd(new Date().toLocaleTimeString(T.loc,{hour:'2-digit',minute:'2-digit',timeZone:'Africa/Cairo'}))}
 $('#var').addEventListener('change',e=>{cur=e.target.value;drawMet()});
 $('#hr').addEventListener('input',e=>{hi=+e.target.value;drawMet()});
 $('#now').addEventListener('click',()=>{hi=nowIdx();$('#hr').value=hi;drawMet()});
@@ -434,9 +459,10 @@ function spark(p,w=90,h=26){const ys=[];for(let y=2000;y<=2030;y++)if(p['dist_'+
  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><polyline fill="none" stroke="#f7e463" stroke-width="1.5" points="${ys.map((v,i)=>(i*(w-2)/(ys.length-1)+1).toFixed(1)+','+(h-2-(v-lo)/r*(h-4)).toFixed(1)).join(' ')}"/></svg>`}
 async function loadHot(){pill('dea','DE Africa coastlines …','wait');hotLayer.clearLayers();$('#hlist').innerHTML='<li>Loading hotspots…</li>';
  const sc=$('#scale').value;
- try{const j=await getJSON(wfs('hotspots_zoom_'+sc,[MED.w,MED.s,MED.e,MED.n]),40000);
+ let j=null,saved=null;try{j=await getJSON(wfs('hotspots_zoom_'+sc,[MED.w,MED.s,MED.e,MED.n]),40000)}catch(e1){try{j=await getJSON(wfs('hotspots_zoom_'+sc,[MED.w,MED.s,MED.e,MED.n]),60000)}catch(e2){j=await getJSON('data/dea/hotspots_zoom_'+sc+'.json?t='+Math.floor(Date.now()/864e5),30000).catch(()=>null);if(j)saved=await fetch('data/dea/updated.txt').then(r=>r.ok?r.text():'').catch(()=>'');if(!j)throw e2}}
+ try{
   hots=j.features.filter(f=>f.geometry&&f.geometry.coordinates[0]>=MED.w).map(f=>({p:f.properties,lon:f.geometry.coordinates[0],lat:f.geometry.coordinates[1]}));
-  pill('dea','DE Africa coastlines ✓','ok');renderHot()}
+  pill('dea',saved!=null?'DE Africa (saved copy)':'DE Africa coastlines ✓',saved!=null?'wait':'ok');renderHot();if(saved!=null)$('#hlist').insertAdjacentHTML('afterbegin','<li class="note">The DE Africa server is not responding; list loaded from a saved copy of '+esc(saved.slice(0,10))+'</li>')}
  catch(e){pill('dea','DE Africa coastlines failed','bad');$('#hlist').innerHTML='<li>Could not reach the DE Africa GeoServer ('+esc(e.message)+').</li>'}}
 function popupHtml(h){const p=h.p;return `<b>${p.rate_time>0?'+':''}${p.rate_time.toFixed(2)} m/yr</b> ± ${(1.96*p.se_time).toFixed(2)} (95%)<br>p = ${p.sig_time.toFixed(3)} · certainty: ${esc(p.certainty)}<br>${esc(place(h.lat,h.lon))}<br>${S2.per(2000,Math.max(...Object.keys(p).filter(k=>k.startsWith('dist_')).map(k=>+k.slice(5))),p.n)}<br>${spark(p,160,36)}<br><button data-go="${hots.indexOf(h)}">Open image view</button>`}
 function renderHot(){const thr=+$('#thr').value,sc=$('#scale').value,rad={1:7,2:6,3:4}[sc];hotLayer.clearLayers();
@@ -452,6 +478,18 @@ function openHot(i){const h=hots[i];tab('img');map.flyTo([h.lat,h.lon],14,{durat
 
 const S2={rcCls:[['#e8452c','Severe erosion (≤ −2 m/yr)'],['#f39a3b','Erosion (−2 to −0.5)'],['#e9ecf5','Stable or not significant'],['#4fc1c6','Growth (≥ +0.5)'],['#5b6488','Low certainty']],rcLo:'Zoomed out, points with a significant trend are drawn in one colour (DE Africa style). Zoom to 12+ to colour them by rate and click for values.',rcHi:'Click any point for its rate, significance and net movement.',key:'Map key',hotT:s=>`Change hotspots (DE Africa, ${s})`,sev:'Severe erosion (≤ −2 m/yr)',ero:t=>`Erosion (≤ −${t} m/yr)`,st:'Stable or not significant (p ≥ 0.05)',grow:t=>`Growth (≥ +${t} m/yr)`,unc:'Insufficient data',hotNote:'Rate over 2000–2025; click a point for details.',rcT:'Rates of change every 30 m (DE Africa)',rcNote:'Click any point (zoom 11+) to see its values.',shT:'Annual shorelines 2000–2025',myr:'m/yr',ci:'95% CI',p:'p-value',cert:'certainty',certs:{},nsm:'Net movement 2000→latest',sce:'Change envelope',m:'m',minmax:'Most seaward / most landward year',obs:'valid years',period:'Linear regression of annual positions 2000–2025 (baseline = latest year)',zoomIn:'Zoom to level 11 or closer, then click a point to see its values.',upd:t=>`Forecast last updated ${t} Cairo time · refreshes every hour · confidence: ●●● days 1–3, ●● days 4–5, ● days 6–7`,per:(a,b,n)=>`Period ${a}–${b} · ${n} measurement points`};
 const DMT={crestU:'beach crest height unreliable in the DEM (check on site)',unk:'building data unavailable for this segment',layer:'Expected damage (selected day)',lv:['No notable impact','Low impact','Moderate impact','High impact','Severe impact'],gov:'Governorate',none:'No segments with moderate or higher impact on this day.',noSeg:'Segment data not computed yet; it appears a few minutes after the GitHub job finishes.',hz:'Hazard',exT:'Exposed',vuT:'Vulnerability',actT:'Suggested actions',peak:'peak at',ov:(w,c,f)=>`expected water level at the shore ${w.toFixed(1)} m vs beach crest ${c.toFixed(1)} m (${f<0?'overtopping likely':'freeboard '+f.toFixed(1)+' m'})`,er:(h,e)=>`onshore waves up to ${h.toFixed(1)} m, storm energy ${Math.round(e)} m²·h`,rn:r=>`${r.toFixed(0)} mm/day rain in a built-up area`,bld:n=>`${n} buildings within 200 m`,road:d=>`road ${d} m away`,poi:b=>[[1,'port/harbour'],[2,'power plant'],[4,'water/wastewater plant'],[8,'hospital'],[16,'hotels/resorts']].filter(([x])=>b&x).map(([,t])=>t).join(', ')+' within 1 km',rate:r=>`erosion ${Math.abs(r).toFixed(1)} m/yr`,bw:w=>`beach about ${w} m wide`,low:z=>`low land behind the beach (${z.toFixed(1)} m)`,prot:n=>`${n} protection structures nearby`,aHigh:'Raise readiness and notify the governorate and civil protection 24 h before the peak',aOv:['Close the beach to the public','Remove temporary structures and kiosks from the beach','Prepare sandbags and temporary barriers on the corniche and coastal road'],aEr:['Prepare equipment and sand for post-storm repairs','Inspect breakwaters, groynes and protection works before and after','Survey the shoreline after the storm (drone or field)'],aRn:['Ready drainage pumps and clear storm drains','Watch underpasses and low streets'],aPort:'Coordinate with the port authority on closing the harbour entrance and securing fishing boats',aWatch:'Follow forecast updates',bTitle:'Expected coastal damage bulletin — Egypt Mediterranean coast',bNote:'Relative index from Open-Meteo forecasts, DE Africa, OpenStreetMap and the Copernicus DEM; not yet calibrated. Official warnings: Egyptian Meteorological Authority.',copied:'Copied — paste it into WhatsApp or email.',copyFail:'Copy is not available in this browser.'};
+const DYT={layer:'Longshore sand transport',stLayer:'Structures and their effect',noData:'Sand transport has not been computed yet.',noneSt:'No structures in this class.',
+upd:(p,n,u)=>`Period ${p[0]}–${p[1]} · ${n} shoreline points (every 200 m) · updated ${u}`,vSign:'Direction agreement (erosion/accretion)',vRho:'Rank correlation',vN:'Natural segments compared',
+vNote:v=>`Shoreline change computed from the transport gradient vs change observed from satellites (DE Africa) on ${v.n} 1 km sandy segments away from ports and structures, where the observed change is significant. Calibrated transport coefficient = ${v.cal} × CERC; wave points used: ${v.cells||'–'}. ${v.textEn||''}`,
+myr:'m/yr',mwin:'m over winter',mday:'m/day',m3y:'m³/yr',m3w:'m³ in winter',m3d:'m³/day',k:'k',M:'M',qT:'Net sand transport',pT:'Change implied by transport gradient',oT:'Observed change (DE Africa)',gT:'Gross transport each way',toward:'towards',
+nT:(b,d)=>`Seaward direction ${Math.round(b)}° · active depth ${d.toFixed(1)} m`,modeName:()=>$('#dyMode').selectedOptions[0]?.textContent||'',
+mClim:'Annual mean 2000–2025',mWin:'Winter (Dec–Mar)',mF:'Forecast',up:'Updrift (sand source)',dn:'Downdrift',ct:'Control stretch',caseL:'Shoreline position',caseGo:'Show latest Sentinel-2 image here',
+vl:['No clear effect','Possible effect','Clear effect'],kind:k=>({breakwater:'Breakwater',groyne:'Groyne',pier:'Pier/jetty',port:'Port/marina',seawall:'Seawall',industrial:'Industrial site',power:'Power plant',water:'Water plant'})[k.split('+')[0]]||k,
+stLine:s=>`updrift ${s.ru>0?'+':''}${s.ru.toFixed(1)}, downdrift ${s.rd>0?'+':''}${s.rd.toFixed(1)}, control ${s.rc==null?'–':(s.rc>0?'+':'')+s.rc.toFixed(1)} m/yr`+(s.tau&&s.p<0.01?` · change in ${s.tau} (${s.ds>0?'+':''}${s.ds.toFixed(1)} m/yr)`:''),
+stNote:s=>(s.rec?'Very large change (10 m/yr or more) is more likely reclamation or construction at the site itself than sand trapping alone. ':'')+`${DYT.kind(s.kinds)}, ${s.n} element(s), longest ${Math.round(s.len)} m. Net sand transport here runs ${s.dirtEn}. Positive = seaward. `+(s.v===2?'Pattern consistent with sand trapping: accretion updrift and erosion downdrift or after the change year.':s.v===1?'Some sign of an effect, but weaker or inconsistent; needs a field check.':'No clear difference between the two sides.'),
+west:'east to west',east:'west to east'};
+const DYT_HLS=k=>`Forecast transport gradient implies up to ${Math.abs(k).toFixed(1)} m of retreat in a day`;
+const DYT_ALS=['Watch the beach downdrift of structures and prepare sand for nourishment after the storm'];
 /* ---------- impact-based damage outlook (hazard x exposure x vulnerability) ---------- */
 const GOVLON=[29.40,30.12,30.37,31.25,31.58,32.02,32.65,99];
 const DMC=['#3a4a7a','#f7e463','#f39a3b','#e8452c','#9b1d4a'];
@@ -463,25 +501,25 @@ async function loadSeg(){try{const j=await getJSON('data/segments.json?t='+Math.
 function stockdon(H,T,b){if(!(H>0)||!(T>0))return 0;const L0=9.81*T*T/(2*Math.PI),HL=Math.sqrt(H*L0);return 1.1*(0.35*b*HL+HL*Math.sqrt(0.563*b*b+0.004)/2)}
 function computeDM(){if(!SEG||!warn||!met.mr)return;const days=warn.days;
  DM=SEG.map(s=>{const mr=met.mr[s.pt]?.hourly||{},wx=met.wx?.[s.pt]?.hourly||{},sl=mr.sea_level_height_msl||[];const sv=sl.filter(v=>v!=null),slm=sv.length?sv.reduce((a,b)=>a+b,0)/sv.length:0;
-  return days.map(d=>{let twl=null,hs=0,en=0,rn=0,hh=-1,r2m=0,hmax=0;
+  return days.map((d,di)=>{let twl=null,hs=0,en=0,rn=0,hh=-1,r2m=0,hmax=0;
    times.forEach((t,h)=>{if(!t.startsWith(d))return;if(wx.precipitation?.[h]!=null)rn+=wx.precipitation[h];
     const H=mr.wave_height?.[h],T=mr.wave_peak_period?.[h]??(mr.wave_period?.[h]!=null?mr.wave_period[h]*1.2:null),D=mr.wave_direction?.[h];if(H==null||T==null||D==null)return;
     const th=Math.abs(((D-s.sb+540)%360)-180),He=th<90?H*Math.sqrt(Math.cos(th*Math.PI/180)):0,r2=stockdon(He,T,s.slope),w=(sl[h]!=null?sl[h]-slm:0)+r2;
     if(twl==null||w>twl){twl=w;hh=h;hs=He;r2m=r2}if(He>hmax)hmax=He;if(He>1.5)en+=He*He});
    const cr=s.crest!=null&&s.crest>=0.5?s.crest:null,fb=cr!=null&&twl!=null?cr-twl:null;
-   const hOv=fb==null?0:fb<0?3:fb<0.5?2:fb<1?1:0,hEr=en>=120?3:en>=60?2:en>=25?1:0,hRn=s.b200>=20?(rn>=40?3:rn>=20?2:rn>=10?1:0):0,H=Math.max(hOv,hEr,hRn);
+   const hOv=fb==null?0:fb<0?3:fb<0.5?2:fb<1?1:0,hEr=en>=120?3:en>=60?2:en>=25?1:0,hRn=s.b200>=20?(rn>=40?3:rn>=20?2:rn>=10?1:0):0,ls=dyLs(s,di),hLs=ls==null?0:ls<=-3?2:ls<=-1?1:0,H=Math.max(hOv,hEr,hRn,hLs);
    const e=s.b200<0?0.3:Math.min(1,Math.min(1,Math.log10(1+s.b200)/2.5)*0.6+(s.dR<100?0.25:s.dR<250?0.1:0)+(s.poi?0.15:0));
    const v=Math.min(1,Math.max(0,(s.good&&s.sig<0.05?(s.rate<=-2?0.4:s.rate<=-0.5?0.25:0):0)+(s.bw<0?0:s.bw<25?0.35:s.bw<60?0.2:s.bw<150?0.1:0)+(s.low!=null&&s.low<1.5?0.25:s.low!=null&&s.low<3?0.12:0)-(s.prot>0?0.1:0)));
    const c=0.55*e+0.45*v,C=c<0.2?1:c<0.45?2:3,lv=H?[[1,1,2],[1,2,3],[2,3,4]][H-1][C-1]:0;
-   return{lv,H,C,hOv,hEr,hRn,fb,twl,r2:r2m,hs:hmax,en,rn,hh,e,v}})});
+   return{lv,H,C,hOv,hEr,hRn,hLs,ls,fb,twl,r2:r2m,hs:hmax,en,rn,hh,e,v}})});
  const best=warn.days.map((d,i)=>Math.max(...DM.map(x=>x[i].lv)));if(dmDay===0&&best[0]<2){const k=best.findIndex(l=>l>=2);if(k>0)dmDay=k}
  renderDM()}
 function dmWhy(i,k){const s=SEG[i],x=DM[i][k],r=[],ex=[],vu=[];
- if(x.hOv)r.push(DMT.ov(x.twl,s.crest,x.fb));if(x.hEr)r.push(DMT.er(x.hs,x.en));if(x.hRn)r.push(DMT.rn(x.rn));
+ if(x.hOv)r.push(DMT.ov(x.twl,s.crest,x.fb));if(x.hEr)r.push(DMT.er(x.hs,x.en));if(x.hRn)r.push(DMT.rn(x.rn));if(x.hLs)r.push(DYT_HLS(x.ls));
  if(s.b200<0)ex.push(DMT.unk);else if(s.b200)ex.push(DMT.bld(s.b200));if(s.dR<250)ex.push(DMT.road(s.dR));if(s.poi)ex.push(DMT.poi(s.poi));
  if(s.good&&s.sig<0.05&&s.rate<=-0.5)vu.push(DMT.rate(s.rate));if(s.bw>=0&&s.bw<150)vu.push(DMT.bw(s.bw));if(s.crest==null||s.crest<0.5)vu.push(DMT.crestU);if(s.low!=null&&s.low<3)vu.push(DMT.low(s.low));if(s.prot)vu.push(DMT.prot(s.prot));
  return{r,ex,vu}}
-function dmAct(i,k){const x=DM[i][k],a=[];if(x.lv>=3)a.push(DMT.aHigh);if(x.hOv>=2)a.push(...DMT.aOv);if(x.hEr>=2)a.push(...DMT.aEr);if(x.hRn>=2)a.push(...DMT.aRn);if(SEG[i].poi&1)a.push(DMT.aPort);if(!a.length)a.push(DMT.aWatch);return[...new Set(a)]}
+function dmAct(i,k){const x=DM[i][k],a=[];if(x.lv>=3)a.push(DMT.aHigh);if(x.hOv>=2)a.push(...DMT.aOv);if(x.hEr>=2)a.push(...DMT.aEr);if(x.hRn>=2)a.push(...DMT.aRn);if(x.hLs>=2)a.push(...DYT_ALS);if(SEG[i].poi&1)a.push(DMT.aPort);if(!a.length)a.push(DMT.aWatch);return[...new Set(a)]}
 function dmHtml(i,k,full){const s=SEG[i],x=DM[i][k],w=dmWhy(i,k);
  return `<span class="st" style="background:${DMC[x.lv]};color:#0b1433">${esc(DMT.lv[x.lv])}</span> <b>${esc(s.name)}</b> <span style="color:var(--mute)">· ${esc(T.sect[s.g]?.[0]||'')}</span>`+
   (w.r.length?`<div class="why"><b>${esc(DMT.hz)}:</b> ${esc(w.r.join(T.sep))}${x.hh>=0?' · '+esc(DMT.peak)+' '+esc(times[x.hh].slice(11,16)):''}</div>`:'')+
@@ -506,6 +544,64 @@ $('#dmCopy').addEventListener('click',async()=>{if(!DM)return;const k=dmDay,d=wa
   ...ord.map((i,n)=>{const w=dmWhy(i,k);return `${n+1}. ${SEG[i].name} (${T.sect[SEG[i].g]?.[0]||''}) — ${DMT.lv[DM[i][k].lv]}\n   ${w.r.join(T.sep)}\n   ${DMT.actT}: ${dmAct(i,k).join(T.sep)}`}),'',DMT.bNote,location.href.split('#')[0]].join('\n');
  try{await navigator.clipboard.writeText(txt);$('#dmCopied').textContent=DMT.copied}catch(e){$('#dmCopied').textContent=DMT.copyFail}});
 
+
+/* ---------- coastal dynamics: longshore sand transport + structure impacts ---------- */
+let DY=null,dyMode='clim',DYF=null;const dyLayer=L.layerGroup(),dyStLayer=L.layerGroup();lc.addOverlay(dyLayer,DYT.layer);lc.addOverlay(dyStLayer,DYT.stLayer);
+const dyCol=v=>v==null?'#8a93b8':v<=-1?'#e8452c':v<=-0.3?'#f39a3b':v>=1?'#2f7de1':v>=0.3?'#4fc1c6':'#e9ecf5';
+const dyVc=['#9aa3c7','#f39a3b','#e8452c'];
+const bit=(m,b)=>Math.floor(m/2**b)%2===1;
+async function loadDyn(){try{const j=await getJSON('data/dynamics.json?t='+Math.floor(Date.now()/36e5),30000);
+ const f=j.nodes.f;DY=j;DY.N=j.nodes.r.map(r=>{const o={};f.forEach((k,i)=>o[k]=r[i]);return o});
+ for(const n of DY.N){let b=0,bd=1e9;PTS.forEach((p,i)=>{const d=(p.lat-n.lat)**2+((p.lon-n.lon)*.857)**2;if(d<bd){bd=d;b=i}});n.pt=b;n.nm=null}
+ $('#dyUpd').textContent=DYT.upd(DY.period,DY.nodes.r.length,DY.updated.slice(0,10));
+ const v=DY.valid;$('#dyVal').innerHTML=`<div><b>${v.signAgree}%</b><span>${esc(DYT.vSign)}</span></div><div><b>${v.rho}</b><span>${esc(DYT.vRho)}</span></div><div><b>${v.n}</b><span>${esc(DYT.vN)}</span></div>`;
+ $('#dyValNote').innerHTML=DYT.vNote(v);
+ dyFc();renderDyn();renderDySt();renderCase();if(SEG&&warn)computeDM()}catch(e){console.warn(e);$('#dyList').innerHTML=`<li>${esc(DYT.noData)}</li>`}}
+/* forecast transport per node and day from Open-Meteo marine (same formula as the 2000-2025 climate) */
+function dyFc(){if(!DY||!met.mr||!warn)return;const days=warn.days,K=DY.k2*DY.cal,N=DY.N;
+ const q=N.map(n=>{const mr=met.mr[n.pt]?.hourly||{};const out=days.map(()=>0);
+  times.forEach((t,h)=>{const di=days.indexOf(t.slice(0,10));if(di<0)return;const H=mr.wave_height?.[h],D=mr.wave_direction?.[h],T=mr.wave_peak_period?.[h]??(mr.wave_period?.[h]!=null?mr.wave_period[h]*1.2:null);if(H==null||D==null||T==null||H<=0)return;
+   const rel=((D-n.nb+540)%360)-180;if(Math.abs(rel)>87.5)return;const b=Math.round((rel+85)/5);if(b<0||b>34||!bit(n.ex,b))return;
+   const r=rel*Math.PI/180,al=Math.cos(((D+180)-n.tb)*Math.PI/180);out[di]+=K*H**2.4*T**0.2*Math.cos(r)**1.2*Math.abs(Math.sin(r))*Math.sign(al)*3600});return out});
+ DYF={q,dy:days.map((d,k)=>dyGrad(q.map(x=>x[k])))};if(dyMode.startsWith('f'))renderDyn()}
+function dyGrad(Q){const N=DY.N,w=2,out=new Array(N.length).fill(null);
+ for(let i=0;i<N.length;i++){let a=i,b=i;for(let j=1;j<=w;j++){if(N[i-j]&&N[i-j].ch===N[i].ch)a=i-j;if(N[i+j]&&N[i+j].ch===N[i].ch)b=i+j}
+  if(b===a)continue;const ds=(N[b].s-N[a].s)*1000;if(ds<=0)continue;out[i]=-(Q[b]-Q[a])/ds/N[i].dsh}return out}
+function dyVal(i){const n=DY.N[i];if(dyMode==='clim')return{q:n.q,p:n.pred,u:DYT.myr,uq:DYT.m3y};if(dyMode==='win')return{q:n.qw,p:n.pw,u:DYT.mwin,uq:DYT.m3w};
+ if(!DYF)return{q:null,p:null};const k=+dyMode.slice(1);return{q:DYF.q[i][k],p:DYF.dy[k][i],u:DYT.mday,uq:DYT.m3d}}
+function dyArrow(n,q,col,ref){const L0=120+380*Math.min(1,Math.sqrt(Math.abs(q)/ref)),b=(n.tb+(q<0?180:0))*Math.PI/180,kx=111320*Math.cos(n.lat*Math.PI/180),ky=110950;
+ const p0=[n.lat,n.lon],p1=[n.lat+L0*Math.cos(b)/ky,n.lon+L0*Math.sin(b)/kx],hb=L0*0.35,a1=b+Math.PI*0.85,a2=b-Math.PI*0.85;
+ return[L.polyline([p0,p1],{color:col,weight:3,opacity:.95,interactive:false}),L.polyline([[p1[0]+hb*Math.cos(a1)/ky,p1[1]+hb*Math.sin(a1)/kx],p1,[p1[0]+hb*Math.cos(a2)/ky,p1[1]+hb*Math.sin(a2)/kx]],{color:col,weight:3,opacity:.95,interactive:false})]}
+function dyNodeHtml(i){const n=DY.N[i],v=dyVal(i);if(!n.nm)n.nm=place(n.lat,n.lon);const d=Math.round(((n.tb+(v.q<0?180:0))%360+360)%360/45)%8;
+ return `<b>${esc(n.nm)}</b><br>${esc(DYT.modeName())}<br>${esc(DYT.qT)}: <b class="n">${v.q==null?'–':fmtQ(Math.abs(v.q))}</b> ${esc(v.uq||'')} ${v.q?esc(DYT.toward+' '+T.dirs[d]):''}<br>${esc(DYT.pT)}: <b class="n" style="color:${dyCol(v.p)}">${v.p==null?'–':(v.p>0?'+':'')+v.p.toFixed(dyMode.startsWith('f')?2:2)}</b> ${esc(v.u||'')}`+
+  (dyMode==='clim'?`<br>${esc(DYT.oT)}: <b class="n">${n.obs==null?'–':(n.obs>0?'+':'')+n.obs.toFixed(2)}</b> ${esc(DYT.myr)}<br>${esc(DYT.gT)}: <span class="n">${fmtQ(n.gp)} / ${fmtQ(n.gn)}</span> ${esc(DYT.m3y)}`:'')+`<br><span style="color:var(--mute)">${esc(DYT.nT(n.nb,n.dsh))}</span>`}
+const fmtQ=q=>q==null?'–':q>=1e6?(q/1e6).toFixed(1)+DYT.M:q>=1e3?Math.round(q/1e3)+DYT.k:Math.round(q)+'';
+function renderDyn(){if(!DY)return;dyLayer.clearLayers();const N=DY.N,ref=dyMode==='clim'?3e5:dyMode==='win'?2e5:2e4,sc=1;
+ N.forEach((n,i)=>{const v=dyVal(i);if(v.p!=null||v.q!=null)L.circleMarker([n.lat,n.lon],{bubblingMouseEvents:false,radius:4,weight:0,fillColor:dyCol(v.p==null?null:v.p*sc),fillOpacity:.9}).bindPopup(()=>`<div style="max-width:280px">${dyNodeHtml(i)}</div>`).addTo(dyLayer)});
+ N.forEach((n,i)=>{if(i%5)return;const v=dyVal(i);if(!v.q||Math.abs(v.q)<ref*0.01)return;dyArrow(n,v.q,'#0b1433',ref).forEach(l=>l.addTo(dyLayer))});
+ drawLegend()}
+function dyChart(s,w,h){const ys=DY.years,all=[s.up||[],s.dn||[],s.ct||[]].flat().filter(v=>v!=null);if(!all.length)return'';const mn=Math.min(...all),mx=Math.max(...all),r=mx-mn||1;
+ const X=i=>8+i*(w-16)/(ys.length-1),Y=v=>h-14-(v-mn)/r*(h-24);const pl=(a,c,d)=>{let p='';(a||[]).forEach((v,i)=>{if(v!=null)p+=(p?'L':'M')+X(i).toFixed(1)+','+Y(v).toFixed(1)});return p?`<path d="${p}" fill="none" stroke="${c}" stroke-width="2"${d?' stroke-dasharray="4 3"':''}/>`:''};
+ const tx=s.tau?`<line x1="${X(s.tau-ys[0])}" x2="${X(s.tau-ys[0])}" y1="4" y2="${h-14}" stroke="#a7b1d6" stroke-dasharray="2 3"/><text x="${X(s.tau-ys[0])+3}" y="12" fill="#a7b1d6" font-size="10">${s.tau}</text>`:'';
+ return `<svg width="${w}" height="${h}" style="direction:ltr;display:block">${tx}${pl(s.ct,'#9aa3c7',1)}${pl(s.up,'#4fc1c6')}${pl(s.dn,'#e8452c')}<text x="8" y="${h-2}" fill="#a7b1d6" font-size="10">${ys[0]}</text><text x="${w-8}" y="${h-2}" fill="#a7b1d6" font-size="10" text-anchor="end">${ys[ys.length-1]}</text></svg>`+
+  `<div class="key" style="margin:2px 0"><span><i style="border-color:#4fc1c6"></i>${esc(DYT.up)}</span><span><i style="border-color:#e8452c"></i>${esc(DYT.dn)}</span><span><i style="border-color:#9aa3c7;border-top-style:dashed"></i>${esc(DYT.ct)}</span></div>`}
+function dyStHtml(i,full){const s=DY.groups[i];return `<span class="st" style="background:${dyVc[s.v]};color:#0b1433">${esc(DYT.vl[s.v])}</span> <b>${esc(s.name||DYT.kind(s.kinds))}</b> <span style="color:var(--mute)">· ${esc(s.place||'')}</span>`+
+ `<div class="why">${esc(DYT.stLine(s))}</div>`+(full?dyChart(s,270,110)+`<div class="why" style="color:var(--mute)">${esc(DYT.stNote(s))}</div>`:'')}
+function renderDySt(){if(!DY)return;dyStLayer.clearLayers();for(const s of DY.groups)if(!s.place)s.place=place(s.lat,s.lon);
+ DY.groups.forEach((s,i)=>L.marker([s.lat,s.lon],{icon:L.divIcon({className:'',html:`<div style="width:12px;height:12px;background:${dyVc[s.v]};border:2px solid #0b1433;transform:rotate(45deg)"></div>`,iconSize:[12,12]})}).bindPopup(()=>`<div style="max-width:290px">${dyStHtml(i,true)}</div>`).addTo(dyStLayer));
+ const f=$('#dyF').value,ord=DY.groups.map((s,i)=>i).filter(i=>f==='all'||DY.groups[i].v>=+f).sort((a,b)=>DY.groups[b].v-DY.groups[a].v||((DY.groups[a].rec||0)-(DY.groups[b].rec||0))||DY.groups[a].rd-DY.groups[b].rd);
+ $('#dyList').innerHTML=ord.length?ord.slice(0,60).map(i=>`<li tabindex="0" data-i="${i}">${dyStHtml(i,false)}</li>`).join(''):`<li>${esc(DYT.noneSt)}</li>`}
+function renderCase(){if(!DY?.cases)return;$('#dyCase').innerHTML=DY.cases.map((c,i)=>`<div class="case"><h3 style="font-size:16px;margin:8px 0 2px">${esc(c.en)}</h3>${dyChart({up:null,dn:c.ser,ct:c.ctl||null,tau:null},300,110).replace(esc(DYT.dn),esc(DYT.caseL)).replace(esc(DYT.up),'')}<ul class="note" style="margin:4px 0">${c.textEn.map(t=>`<li>${esc(t)}</li>`).join('')}</ul><button class="ghost" data-c="${i}">${esc(DYT.caseGo)}</button></div>`).join('')}
+$('#dyCase').addEventListener('click',e=>{const b=e.target.closest('button[data-c]');if(!b)return;const c=DY.cases[+b.dataset.c];tab('img');map.flyTo([c.lat,c.lon],15,{duration:1.2});loadImage(c.lat,c.lon)});
+$('#dyF').addEventListener('change',renderDySt);
+$('#dyMode').addEventListener('change',e=>{dyMode=e.target.value;renderDyn()});
+const dyGo=e=>{const li=e.target.closest('li[data-i]');if(!li)return;const s=DY.groups[+li.dataset.i];if(!map.hasLayer(dyStLayer))dyStLayer.addTo(map);if(!map.hasLayer(dyLayer))dyLayer.addTo(map);map.flyTo([s.lat,s.lon],14,{duration:1});L.popup().setLatLng([s.lat,s.lon]).setContent(`<div style="max-width:290px">${dyStHtml(+li.dataset.i,true)}</div>`).openOn(map)};
+$('#dyList').addEventListener('click',dyGo);$('#dyList').addEventListener('keydown',e=>{if(e.key==='Enter')dyGo(e)});
+function dyModes(){if(!warn)return;const s=$('#dyMode'),cur=s.value;s.innerHTML=`<option value="clim">${esc(DYT.mClim)}</option><option value="win">${esc(DYT.mWin)}</option>`+warn.days.map((d,k)=>`<option value="f${k}">${esc(DYT.mF+' '+fmtD(d))}${nawaOn(d)?' ◆':''}</option>`).join('');s.value=[...s.options].some(o=>o.value===cur)?cur:'clim'}
+/* damage coupling: predicted shoreline change from the forecast transport gradient at the segment's nearest node */
+function dyLs(s,k){if(!DYF||!DY)return null;if(s.dn==null){let b=-1,bd=1e9;DY.N.forEach((n,i)=>{const d=(n.lat-s.lat)**2+((n.lon-s.lon)*.857)**2;if(d<bd){bd=d;b=i}});s.dn=bd<1e-4?b:-1}
+ if(s.dn<0)return null;let m=null;for(let j=-2;j<=2;j++){const v=DYF.dy[k][s.dn+j];if(v!=null&&DY.N[s.dn+j].ch===DY.N[s.dn].ch&&(m==null||v<m))m=v}return m}
+
 /* ---------- map legend + click-to-query DE Africa rates ---------- */
 const Lg=L.Control.extend({options:{position:'bottomright'},onAdd(){const d=L.DomUtil.create('div','lg');d.dir=document.documentElement.dir||'ltr';L.DomEvent.disableClickPropagation(d);L.DomEvent.disableScrollPropagation(d);this.d=d;return d}});
 const lg=new Lg().addTo(map);let lgOpen=true;
@@ -513,6 +609,8 @@ function drawLegend(){const thr=+$('#thr').value;let h='';
  if(map.hasLayer(hotLayer))h+=`<b>${S2.hotT($('#scale').selectedOptions[0].textContent)}</b>`+[['sev',S2.sev],['ero',S2.ero(thr)],['st',S2.st],['grow',S2.grow(thr)],['unc',S2.unc]].map(([k,t])=>`<div><i style="background:${COL[k]}"></i>${t}</div>`).join('')+`<div style="color:#a7b1d6">${S2.hotNote}</div>`;
  if(map.hasLayer(rcWMS))h+=`<b>${S2.rcT}</b>`+(map.getZoom()>=12?S2.rcCls.map(([c,t])=>`<div><i style="background:${c}"></i>${t}</div>`).join('')+`<div style="color:#a7b1d6">${S2.rcHi}</div>`:`<img src="${GS}wms?REQUEST=GetLegendGraphic&VERSION=1.0.0&FORMAT=image/png&LAYER=${V}rates_of_change" alt=""><div style="color:#a7b1d6">${S2.rcLo}</div>`);
  if(map.hasLayer(shWMS))h+=`<b>${S2.shT}</b><img src="${GS}wms?REQUEST=GetLegendGraphic&VERSION=1.0.0&FORMAT=image/png&LAYER=${V}shorelines_annual" alt="">`;
+ if(map.hasLayer(dyLayer))h+=`<b>${DYT.layer}</b>`+[['#e8452c','≤ −1'],['#f39a3b','−1…−0.3'],['#e9ecf5','±0.3'],['#4fc1c6','0.3…1'],['#2f7de1','≥ 1']].map(([c,t])=>`<div><i style="background:${c}"></i><span dir="ltr">${t}</span> ${dyMode.startsWith('f')?DYT.mday:dyMode==='win'?DYT.mwin:DYT.myr}</div>`).join('');
+ if(map.hasLayer(dyStLayer))h+=`<b>${DYT.stLayer}</b>`+[2,1,0].map(v=>`<div><i style="background:${dyVc[v]}"></i>${DYT.vl[v]}</div>`).join('');
  if(map.hasLayer(dmLayer))h+=`<b>${DMT.layer}</b>`+[4,3,2,1,0].map(l=>`<div><i style="background:${DMC[l]}"></i>${DMT.lv[l]}</div>`).join('');
  lg.d.innerHTML=h?`<details${lgOpen?' open':''}><summary>${S2.key}</summary>${h}</details>`:'';lg.d.style.display=h?'':'none';
  lg.d.querySelector('details')?.addEventListener('toggle',e=>{lgOpen=e.target.open})}
@@ -650,7 +748,7 @@ $('#op').addEventListener('input',e=>{if(s2Ov)s2Ov.setOpacity(+e.target.value)})
 
 /* ---------- start ---------- */
 pill('stac','Sentinel-2 catalogue: on demand','');
-loadMet();loadHot();setInterval(loadMet,3600e3);renderNawat();loadNews();setInterval(loadNews,1800e3);loadSeg();setTimeout(drawLegend,500);
+loadMet();loadHot();setInterval(loadMet,3600e3);renderNawat();loadNews();setInterval(loadNews,1800e3);loadSeg();loadDyn();setTimeout(drawLegend,500);window.__dbg=()=>({DY,DYF,DM,dyLayer,dyStLayer});
 }
 </script>
 </body>

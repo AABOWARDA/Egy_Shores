@@ -1,0 +1,30 @@
+name: Coastal dynamics
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "scripts/dynamics.py"
+      - "data/raw/era5/cells.json"
+      - "data/raw/rates_series.npz"
+      - "data/raw/structures.json"
+permissions:
+  contents: write
+concurrency:
+  group: dynamics
+  cancel-in-progress: true
+jobs:
+  dynamics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install numpy pandas scipy
+      - run: python scripts/dynamics.py
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add data/dynamics.json
+          git diff --cached --quiet || (git commit -m "Update coastal dynamics" && git pull --rebase -X theirs && git push)
