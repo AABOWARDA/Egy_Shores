@@ -1,10 +1,10 @@
-name: Cache DE Africa hotspots
+name: Cache DE Africa coastlines
 on:
   workflow_dispatch:
   schedule:
     - cron: "23 4 * * 1"
   push:
-    paths: [".github/workflows/dea_cache.yml"]
+    paths: [".github/workflows/dea_cache.yml", "scripts/dea_cache.py"]
 permissions:
   contents: write
 concurrency:
@@ -12,18 +12,15 @@ concurrency:
 jobs:
   cache:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - run: |
-          mkdir -p data/dea
-          for z in 1 2 3; do
-            curl -sf --retry 4 --retry-delay 20 -m 180 -o data/dea/hotspots_zoom_$z.json \
-              "https://geoserver.digitalearth.africa/geoserver/wfs?service=WFS&version=1.0.0&request=GetFeature&outputFormat=application/json&srsName=EPSG:4326&typeName=coastlines:coastlines_v0_4_4_hotspots_zoom_$z&bbox=25.15,30.8,34.22,31.95"
-            python3 -c "import json,sys;j=json.load(open('data/dea/hotspots_zoom_$z.json'));print('zoom $z',len(j['features']))"
-          done
-          date -u +%Y-%m-%dT%H:%MZ > data/dea/updated.txt
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python scripts/dea_cache.py
       - run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
           git add data/dea
-          git diff --cached --quiet || (git commit -m "Cache DE Africa hotspots" && git pull --rebase -X theirs && git push)
+          git diff --cached --quiet || (git commit -m "Cache DE Africa coastlines" && git pull --rebase -X theirs && git push)
