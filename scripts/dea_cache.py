@@ -4,6 +4,7 @@ data/dea/hotspots_zoom_{1,2,3}.json   GeoJSON, whole coast
 data/dea/shorelines/<i>.json          annual shorelines 2000-2025, strip i = floor((lon-25)/0.25)
 data/dea/rates/<i>.json               30 m rates-of-change points, same strips
 data/dea/shp/*.zip                    Shapefiles of each layer (whole coast) for GIS use
+data/dea/shorelines_s/, shorelines_o.json  light versions for small map scales (scripts/dea_simplify.py)
 data/dea/updated.txt                  date of the copy
 Lines crossing a strip edge appear in both strips (same feature id); the page removes duplicates.
 """
@@ -69,6 +70,8 @@ def main():
         if len(b) > 45e6:
             print("shapefile too large for the repository, skipped:", tn, round(len(b) / 1e6, 1), "MB"); continue
         open(p, "wb").write(b); print("shapefile", tn, round(len(b) / 1e6, 1), "MB", flush=True)
+    import dea_simplify
+    dea_simplify.main(OUT)
     open(f"{OUT}/updated.txt", "w").write(time.strftime("%Y-%m-%dT%H:%MZ", time.gmtime()))
 
 

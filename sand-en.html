@@ -295,8 +295,8 @@ const light=L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}
 const dark=L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors © CARTO'});
 esriBase.addTo(map);
 const wms=(url,layers,o={})=>L.tileLayer.wms(url,{layers,format:'image/png',transparent:true,version:'1.3.0',...o});
-const shWMS=wms(GS+'wms',V+'shorelines_annual',{attribution:'Digital Earth Africa Coastlines'}).addTo(map);
-const rcWMS=wms(GS+'wms',V+'rates_of_change',{attribution:'Digital Earth Africa Coastlines'});
+const shWMS=L.layerGroup().addTo(map);/* annual shorelines, drawn from data/dea */
+const rcWMS=L.layerGroup();/* toggle for the 30 m rate points (rcLayer), drawn from data/dea */
 const eumGeo=wms('https://view.eumetsat.int/geoserver/wms','mtg_fd:rgb_geocolour',{opacity:.75,attribution:'EUMETSAT'});
 const eumClm=wms('https://view.eumetsat.int/geoserver/wms','msg_fes:clm',{opacity:.55,attribution:'EUMETSAT'});
 const hotLayer=L.layerGroup().addTo(map);
@@ -459,10 +459,10 @@ function spark(p,w=90,h=26){const ys=[];for(let y=2000;y<=2030;y++)if(p['dist_'+
  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><polyline fill="none" stroke="#f7e463" stroke-width="1.5" points="${ys.map((v,i)=>(i*(w-2)/(ys.length-1)+1).toFixed(1)+','+(h-2-(v-lo)/r*(h-4)).toFixed(1)).join(' ')}"/></svg>`}
 async function loadHot(){pill('dea','DE Africa coastlines …','wait');hotLayer.clearLayers();$('#hlist').innerHTML='<li>Loading hotspots…</li>';
  const sc=$('#scale').value;
- let j=null,saved=null;try{j=await getJSON(wfs('hotspots_zoom_'+sc,[MED.w,MED.s,MED.e,MED.n]),40000)}catch(e1){try{j=await getJSON(wfs('hotspots_zoom_'+sc,[MED.w,MED.s,MED.e,MED.n]),60000)}catch(e2){j=await getJSON('data/dea/hotspots_zoom_'+sc+'.json?t='+Math.floor(Date.now()/864e5),30000).catch(()=>null);if(j){deaDown=true;shFbDraw()}if(j)saved=await fetch('data/dea/updated.txt').then(r=>r.ok?r.text():'').catch(()=>'');if(!j)throw e2}}
+ let j=null;try{j=await getJSON('data/dea/hotspots_zoom_'+sc+'.json?t='+Math.floor(Date.now()/864e5),30000)}catch(e1){j=await getJSON(wfs('hotspots_zoom_'+sc,[MED.w,MED.s,MED.e,MED.n]),40000)}
  try{
   hots=j.features.filter(f=>f.geometry&&f.geometry.coordinates[0]>=MED.w).map(f=>({p:f.properties,lon:f.geometry.coordinates[0],lat:f.geometry.coordinates[1]}));
-  pill('dea',saved!=null?'DE Africa (saved copy)':'DE Africa coastlines ✓',saved!=null?'wait':'ok');renderHot();if(saved!=null)$('#hlist').insertAdjacentHTML('afterbegin','<li class="note" style="display:block">The DE Africa server is not responding, so this list comes from a copy of the same hotspot data that we save weekly from that server (last saved '+esc(saved.slice(0,10))+'); it is the same data, since DE Africa updates it once a year.</li>')}
+  pill('dea',DEAT.pill,'ok');renderHot()}
  catch(e){pill('dea','DE Africa coastlines failed','bad');$('#hlist').innerHTML='<li>Could not reach the DE Africa GeoServer ('+esc(e.message)+').</li>'}}
 function popupHtml(h){const p=h.p;return `<b>${p.rate_time>0?'+':''}${p.rate_time.toFixed(2)} m/yr</b> ± ${(1.96*p.se_time).toFixed(2)} (95%)<br>p = ${p.sig_time.toFixed(3)} · certainty: ${esc(p.certainty)}<br>${esc(place(h.lat,h.lon))}<br>${S2.per(2000,Math.max(...Object.keys(p).filter(k=>k.startsWith('dist_')).map(k=>+k.slice(5))),p.n)}<br>${spark(p,160,36)}<br><button data-go="${hots.indexOf(h)}">Open image view</button>`}
 function renderHot(){const thr=+$('#thr').value,sc=$('#scale').value,rad={1:7,2:6,3:4}[sc];hotLayer.clearLayers();
@@ -602,34 +602,38 @@ function dyModes(){if(!warn)return;const s=$('#dyMode'),cur=s.value;s.innerHTML=
 function dyLs(s,k){if(!DYF||!DY)return null;if(s.dn==null){let b=-1,bd=1e9;DY.N.forEach((n,i)=>{const d=(n.lat-s.lat)**2+((n.lon-s.lon)*.857)**2;if(d<bd){bd=d;b=i}});s.dn=bd<1e-4?b:-1}
  if(s.dn<0)return null;let m=null;for(let j=-2;j<=2;j++){const v=DYF.dy[k][s.dn+j];if(v!=null&&DY.N[s.dn+j].ch===DY.N[s.dn].ch&&(m==null||v<m))m=v}return m}
 
-const DEAT={pill:'DE Africa: saved copy',note:'DE Africa server not responding: the 2000 and latest shorelines are drawn from the saved copy when zoomed in (level 11+).'};
-
-/* ---------- DE Africa saved copy (data/dea): used when the GeoServer does not respond ---------- */
-let deaDown=false,shErr=0;const deaC={},DEA_STRIP=0.25,shFb=L.layerGroup().addTo(map);
-function deaNote(){pill('dea',DEAT.pill,'wait');shFbDraw()}
+const DEAT={pill:'DE Africa: our saved copy',yr:y=>'Shoreline '+y+' (DE Africa)',src:d=>'From our saved copy of DE Africa v0.4.4'+(d?' (updated '+d+')':'')+'. Colour = year.',rcZoom:'Zoom in (level 10+) to show the rate points.'};
+/* ---------- DE Africa coastlines from our saved copy (data/dea); the live GeoServer is only a last resort ---------- */
+let deaDown=true,DEA_DATE='',shT;const deaC={},DEA_STRIP=0.25,shFb=L.layerGroup();
+fetch('data/dea/updated.txt').then(r=>r.ok?r.text():'').then(t=>{DEA_DATE=t.slice(0,10);drawLegend()}).catch(()=>{});
+map.attributionControl.addAttribution('Digital Earth Africa Coastlines v0.4.4');
+function deaNote(){}
 async function deaCached(kind,bb){const out=new Map();for(let i=Math.max(0,Math.floor((bb[0]-25)/DEA_STRIP));i<=Math.floor((bb[2]-25)/DEA_STRIP);i++){const k=kind+i;
   if(!(k in deaC))deaC[k]=getJSON(`data/dea/${kind}/${i}.json`,30000).then(j=>j.features).catch(()=>[]);
   for(const f of await deaC[k]){const g=f.geometry,pts=g.type==='Point'?[g.coordinates]:g.type==='LineString'?g.coordinates:g.coordinates.flat();
    if(pts.some(([x,y])=>x>=bb[0]&&x<=bb[2]&&y>=bb[1]&&y<=bb[3]))out.set(f.id||out.size,f)}}return[...out.values()]}
-async function deaGet(tn,bb,max,ms){if(!deaDown){try{return await getJSON(wfs(tn,bb)+(max?'&maxFeatures='+max:''),ms)}catch(e){deaDown=true;deaNote()}}
- const kind={rates_of_change:'rates',shorelines_annual:'shorelines'}[tn];if(!kind)throw new Error('no saved copy');let f=await deaCached(kind,bb);if(max)f=f.slice(0,max);return{type:'FeatureCollection',features:f,saved:true}}
-/* shoreline layer fallback: draw the saved latest-year and 2000 lines for the view when WMS tiles fail */
-async function shFbDraw(){shFb.clearLayers();if(!deaDown||!map.hasLayer(shWMS))return;if(map.getZoom()<11){return}
- const b=map.getBounds(),bb=[b.getWest(),b.getSouth(),b.getEast(),b.getNorth()];const fs=await deaCached('shorelines',bb);if(!deaDown||!map.hasLayer(shWMS))return;shFb.clearLayers();
- const yrs=[...new Set(fs.map(f=>f.properties.year))].sort(),last=yrs[yrs.length-1];
- L.geoJSON({type:'FeatureCollection',features:fs.filter(f=>f.properties.year==='2000')},{style:{color:'#4fc1c6',weight:2,dashArray:'6 5'},interactive:false}).addTo(shFb);
- L.geoJSON({type:'FeatureCollection',features:fs.filter(f=>f.properties.year===last)},{style:{color:'#e8452c',weight:2.5},interactive:false}).addTo(shFb)}
-shWMS.on('tileerror',()=>{if(++shErr>=4&&!deaDown){deaDown=true;deaNote()}});
-map.on('moveend overlayadd overlayremove',()=>{if(deaDown)shFbDraw()});
+async function deaGet(tn,bb,max,ms){const kind={rates_of_change:'rates',shorelines_annual:'shorelines'}[tn];let f=kind?await deaCached(kind,bb):[];
+ if(!f.length&&(bb[0]<25.15||bb[2]>34.22)){try{return await getJSON(wfs(tn,bb)+(max?'&maxFeatures='+max:''),ms)}catch(e){}}
+ if(max)f=f.slice(0,max);return{type:'FeatureCollection',features:f,saved:true}}
+/* annual shorelines 2000-2025, coloured by year (overview < z9, light copy z9-11, full resolution z12+) */
+const YC=['#5e4fa2','#3288bd','#66c2a5','#abdda4','#e6f598','#fee08b','#fdae61','#f46d43','#d53e4f'];
+const yrCol=y=>{const t=Math.min(1,Math.max(0,(+y-2000)/25))*(YC.length-1),i=Math.floor(t),f=t-i,h=s=>[1,3,5].map(k=>parseInt(s.slice(k,k+2),16)),A=h(YC[i]),B=h(YC[Math.min(i+1,YC.length-1)]);return'rgb('+A.map((v,k)=>Math.round(v+(B[k]-v)*f)).join(',')+')'};
+let shKey='';
+async function shDraw(){if(!map.hasLayer(shWMS)){shKey='';return}
+ const z=map.getZoom(),b=map.getBounds(),bb=[b.getWest(),b.getSouth(),b.getEast(),b.getNorth()],kind=z>=12?'shorelines':z>=9?'shorelines_s':'o',key=kind+bb.map(v=>v.toFixed(2)).join();if(key===shKey)return;shKey=key;
+ let fs;if(kind==='o'){deaC.o=deaC.o||getJSON('data/dea/shorelines_o.json',30000).then(j=>j.features).catch(()=>[]);fs=await deaC.o}else fs=await deaCached(kind,bb);
+ if(shKey!==key||!map.hasLayer(shWMS))return;shWMS.clearLayers();fs=[...fs].sort((a,c)=>(+a.properties.year)-(+c.properties.year));
+ L.geoJSON({type:'FeatureCollection',features:fs},{style:f=>({color:yrCol(f.properties.year),weight:z>=12?2.2:1.6,opacity:.9}),onEachFeature:(f,l)=>l.bindTooltip(DEAT.yr(f.properties.year),{sticky:true})}).addTo(shWMS)}
+map.on('moveend overlayadd',()=>{clearTimeout(shT);shT=setTimeout(shDraw,250)});setTimeout(shDraw,300);
+
 
 /* ---------- map legend + click-to-query DE Africa rates ---------- */
 const Lg=L.Control.extend({options:{position:'bottomright'},onAdd(){const d=L.DomUtil.create('div','lg');d.dir=document.documentElement.dir||'ltr';L.DomEvent.disableClickPropagation(d);L.DomEvent.disableScrollPropagation(d);this.d=d;return d}});
 const lg=new Lg().addTo(map);let lgOpen=true;
 function drawLegend(){const thr=+$('#thr').value;let h='';
  if(map.hasLayer(hotLayer))h+=`<b>${S2.hotT($('#scale').selectedOptions[0].textContent)}</b>`+[['sev',S2.sev],['ero',S2.ero(thr)],['st',S2.st],['grow',S2.grow(thr)],['unc',S2.unc]].map(([k,t])=>`<div><i style="background:${COL[k]}"></i>${t}</div>`).join('')+`<div style="color:#a7b1d6">${S2.hotNote}</div>`;
- if(map.hasLayer(rcWMS))h+=`<b>${S2.rcT}</b>`+(map.getZoom()>=12?S2.rcCls.map(([c,t])=>`<div><i style="background:${c}"></i>${t}</div>`).join('')+`<div style="color:#a7b1d6">${S2.rcHi}</div>`:`<img src="${GS}wms?REQUEST=GetLegendGraphic&VERSION=1.0.0&FORMAT=image/png&LAYER=${V}rates_of_change" alt=""><div style="color:#a7b1d6">${S2.rcLo}</div>`);
- if(map.hasLayer(shWMS)&&deaDown)h+=`<div style="color:#f39a3b;max-width:230px">${DEAT.note}</div>`;
- if(map.hasLayer(shWMS))h+=`<b>${S2.shT}</b><img src="${GS}wms?REQUEST=GetLegendGraphic&VERSION=1.0.0&FORMAT=image/png&LAYER=${V}shorelines_annual" alt="">`;
+ if(map.hasLayer(rcWMS))h+=`<b>${S2.rcT}</b>`+S2.rcCls.map(([c,t])=>`<div><i style="background:${c}"></i>${t}</div>`).join('')+`<div style="color:#a7b1d6">${map.getZoom()>=10?S2.rcHi:DEAT.rcZoom}</div>`;
+ if(map.hasLayer(shWMS))h+=`<b>${S2.shT}</b><div dir="ltr"><div style="height:9px;width:190px;border-radius:3px;background:linear-gradient(to right,${YC.join(',')})"></div><div style="display:flex;justify-content:space-between;width:190px"><span>2000</span><span>2025</span></div></div><div style="color:#a7b1d6;max-width:230px">${DEAT.src(DEA_DATE)}</div>`;
  if(map.hasLayer(dyLayer))h+=`<b>${DYT.layer}</b>`+[['#e8452c','≤ −1'],['#f39a3b','−1…−0.3'],['#e9ecf5','±0.3'],['#4fc1c6','0.3…1'],['#2f7de1','≥ 1']].map(([c,t])=>`<div><i style="background:${c}"></i><span dir="ltr">${t}</span> ${dyMode.startsWith('f')?DYT.mday:dyMode==='win'?DYT.mwin:DYT.myr}</div>`).join('');
  if(map.hasLayer(dyStLayer))h+=`<b>${DYT.stLayer}</b>`+[2,1,0].map(v=>`<div><i style="background:${dyVc[v]}"></i>${DYT.vl[v]}</div>`).join('');
  if(map.hasLayer(dmLayer))h+=`<b>${DMT.layer}</b>`+[4,3,2,1,0].map(l=>`<div><i style="background:${DMC[l]}"></i>${DMT.lv[l]}</div>`).join('');
@@ -639,13 +643,13 @@ let lgT;map.on('layeradd layerremove',()=>{clearTimeout(lgT);lgT=setTimeout(draw
 
 const rcLayer=L.layerGroup().addTo(map);let rcT2,rcKey='';
 const rcCol=p=>p.certainty!=='good'?'#5b6488':p.sig_time>=0.05?'#e9ecf5':p.rate_time<=-2?'#e8452c':p.rate_time<=-0.5?'#f39a3b':p.rate_time>=0.5?'#4fc1c6':'#e9ecf5';
-async function rcLoad(){if(!map.hasLayer(rcWMS)||map.getZoom()<12){rcLayer.clearLayers();rcWMS.setOpacity(1);rcKey='';return}
+async function rcLoad(){if(!map.hasLayer(rcWMS)||map.getZoom()<10){rcLayer.clearLayers();rcKey='';return}
  const b=map.getBounds(),bb=[b.getWest(),b.getSouth(),b.getEast(),b.getNorth()].map(v=>+v.toFixed(3)),key=bb.join();if(key===rcKey)return;rcKey=key;
- try{const j=await deaGet('rates_of_change',bb,5000,25000);if(rcKey!==key)return;rcLayer.clearLayers();rcWMS.setOpacity(0);
-  for(const f of j.features){const p=f.properties,c=f.geometry.coordinates;L.circleMarker([c[1],c[0]],{bubblingMouseEvents:false,radius:5,weight:0,fillColor:rcCol(p),fillOpacity:.95}).bindPopup(()=>rcHtml(p)).addTo(rcLayer)}}catch(e){rcKey=''}}
+ try{const j=await deaGet('rates_of_change',bb,0,25000);if(rcKey!==key)return;rcLayer.clearLayers();const z=map.getZoom(),kk=z>=12?1:z>=11?3:6;
+  for(const [ii,f] of j.features.entries()){const p=f.properties,c=f.geometry.coordinates;if(ii%kk&&!(p.rate_time<=-2&&p.certainty==='good'))continue;L.circleMarker([c[1],c[0]],{bubblingMouseEvents:false,radius:z>=12?5:3.5,weight:0,fillColor:rcCol(p),fillOpacity:.95}).bindPopup(()=>rcHtml(p)).addTo(rcLayer)}}catch(e){rcKey=''}}
 map.on('moveend',()=>{clearTimeout(rcT2);rcT2=setTimeout(rcLoad,300)});map.on('overlayadd overlayremove',rcLoad);map.on('zoomend',drawLegend);
 function rcHtml(p){const f=(v,d=2)=>v==null?'–':(+v).toFixed(d);return `<b class="n">${p.rate_time>0?'+':''}${f(p.rate_time)} ${S2.myr}</b> <span class="n">± ${f(1.96*p.se_time)}</span> (${S2.ci})<br>${S2.p}: <span class="n">${f(p.sig_time,3)}</span> · ${S2.cert}: ${esc(S2.certs[p.certainty]||p.certainty)}<br>${S2.nsm}: <span class="n">${f(p.nsm,1)} ${S2.m}</span> · ${S2.sce}: <span class="n">${f(p.sce,1)} ${S2.m}</span><br>${S2.minmax}: <span class="n">${p.max_year??'–'} / ${p.min_year??'–'}</span>${p.valid_obs!=null?` · ${S2.obs}: <span class="n">${p.valid_obs}</span>`:''}<br><span style="color:#5b6488">${S2.period}</span>`}
-map.on('click',async e=>{if(!map.hasLayer(rcWMS))return;if(map.getZoom()>=12){const cp=map.latLngToContainerPoint(e.latlng);let nb=null,nd=15;rcLayer.eachLayer(l=>{const d=map.latLngToContainerPoint(l.getLatLng()).distanceTo(cp);if(d<nd){nd=d;nb=l}});if(nb)nb.openPopup();return}if(map.getZoom()<11){L.popup().setLatLng(e.latlng).setContent(S2.zoomIn).openOn(map);return}
+map.on('click',async e=>{if(!map.hasLayer(rcWMS))return;if(map.getZoom()>=10){const cp=map.latLngToContainerPoint(e.latlng);let nb=null,nd=15;rcLayer.eachLayer(l=>{const d=map.latLngToContainerPoint(l.getLatLng()).distanceTo(cp);if(d<nd){nd=d;nb=l}});if(nb)nb.openPopup();return}if(map.getZoom()<10){L.popup().setLatLng(e.latlng).setContent(S2.zoomIn).openOn(map);return}
  const t=14*360/(256*2**map.getZoom()),b=[e.latlng.lng-t,e.latlng.lat-t,e.latlng.lng+t,e.latlng.lat+t];
  try{const j=await deaGet('rates_of_change',b,300,15000);if(!j.features?.length)return;let best=null,bd=1e9;
   for(const f of j.features){const[x,y]=f.geometry.coordinates;const d=(x-e.latlng.lng)**2+(y-e.latlng.lat)**2;if(d<bd){bd=d;best=f}}
@@ -769,7 +773,7 @@ $('#op').addEventListener('input',e=>{if(s2Ov)s2Ov.setOpacity(+e.target.value)})
 
 /* ---------- start ---------- */
 pill('stac','Sentinel-2 catalogue: on demand','');
-loadMet();loadHot();setInterval(loadMet,3600e3);renderNawat();loadNews();setInterval(loadNews,1800e3);loadSeg();loadDyn();setTimeout(drawLegend,500);window.__dbg=()=>({DY,DYF,DM,dyLayer,dyStLayer,rcLayer,shFb,deaDown,zoom:map.getZoom()});
+loadMet();loadHot();setInterval(loadMet,3600e3);renderNawat();loadNews();setInterval(loadNews,1800e3);loadSeg();loadDyn();setTimeout(drawLegend,500);window.__dbg=()=>({DY,DYF,DM,dyLayer,dyStLayer,rcLayer,shFb,shWMS,deaDown,zoom:map.getZoom(),map});
 }
 </script>
 </body>
