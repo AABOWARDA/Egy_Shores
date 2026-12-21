@@ -348,9 +348,19 @@ def main(root=".", cache=None):
             continue
         tau, dsl, p = hinge(dn_ - up, yr)
         eff = ru - rd
+        # a control stretch that jumps >= 25 m between two years has had works (reclamation, nourishment): not a fair reference
+        jmp = lambda x: float(np.nanmax(np.abs(np.diff(x)))) if np.isfinite(np.diff(x)).any() else 0.0
+        ct_bad = jmp(ctrl) >= 25
+        if ct_bad:
+            rc = None
+        # both sides advancing >= 8 m in the same year: nourishment or works at the site
+        dU, dD = up[2:] - up[:-2], dn_[2:] - dn_[:-2]   # change over two years
+        with np.errstate(invalid="ignore"):
+            wk = np.where((dU >= 10) & (dD >= 10))[0]
+        works = int(yr[wk[0] + 2]) if len(wk) else None
         below = rc is None or rd <= rc - 0.5
         clear = (eff >= 1.0 and rd < 0 and below) or (p < 0.01 and dsl <= -1.5 and rd < 0)
-        poss = (eff >= 0.5 and (rd < 0 or below)) or (p < 0.05 and dsl <= -0.75)
+        poss = (eff >= 0.5 and (rd <= -0.3 or (rc is not None and rd <= rc - 0.5))) or (p < 0.05 and dsl <= -0.75 and rd <= -0.3)
         rec = int(max(abs(ru), abs(rd)) >= 10)
         v = 2 if clear else 1 if poss else 0
         tr = np.radians(TB[idx[k0:k1 + 1]]); tb = float(np.degrees(np.arctan2(np.sin(tr).mean(), np.cos(tr).mean()))); tdir = (tb + (0 if qloc >= 0 else 180)) % 360
@@ -363,7 +373,7 @@ def main(root=".", cache=None):
                        start=";".join(sorted({r.start for r in gr if r.start})), q=round(float(qloc * cal)),
                        dirt="من الغرب إلى الشرق" if east else "من الشرق إلى الغرب", dirtEn="west to east" if east else "east to west",
                        ru=round(ru, 2), rd=round(rd, 2), rc=None if rc is None else round(rc, 2), eff=round(eff, 2),
-                       tau=tau, ds=None if not np.isfinite(dsl) else round(dsl, 2), p=None if not np.isfinite(p) else round(p, 4), v=v, rec=rec,
+                       tau=tau, ds=None if not np.isfinite(dsl) else round(dsl, 2), p=None if not np.isfinite(p) else round(p, 4), v=v, rec=rec, ctBad=int(ct_bad), works=works,
                        up=r1(up), dn=r1(dn_), ct=r1(ctrl)))
     print("structure groups", len(GO), "clear", sum(g["v"] == 2 for g in GO), "possible", sum(g["v"] == 1 for g in GO), flush=True)
 
