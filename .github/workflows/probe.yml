@@ -1,0 +1,12 @@
+name: Probe imagery
+on:
+  push:
+    paths: [".github/workflows/probe.yml"]
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          B=https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile
+          for t in "18/107059/152939" "19/214119/305878" "20/428238/611756" "21/856477/1223513"; do
+            for q in "" "?blankTile=false"; do echo "$t $q -> $(curl -s -o /tmp/t -w '%{http_code} %{size_download} %{content_type}' "$B/$t$q") $(md5sum /tmp/t|cut -c1-8)"; done; done
