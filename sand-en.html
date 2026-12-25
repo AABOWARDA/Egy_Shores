@@ -696,14 +696,14 @@ mtp.addEventListener('click',e=>{const b=e.target.closest('button[data-ex]');if(
  if(b.dataset.ex==='csv'&&MT.tr){const r=MT.tr;mtDownload('shoreline_transect.csv','label,date,position_m,lon,lat\n'+r.rows.map(x=>[x.lab,x.date,x.d.toFixed(1),x.ll.lng.toFixed(6),x.ll.lat.toFixed(6)].join(',')).join('\n'),'text/csv')}
  if(b.dataset.ex==='flip'&&MT.tr){MT.flip=!MT.flip;mtTransect()}});
 mtp.addEventListener('change',e=>{if(e.target.matches('.trsel'))mtTrPair()});
-mtp.addEventListener('click',e=>{if(e.target.closest('button[data-fin]')){if((MT.mode==='dist'&&MT.pts.length>1)||(MT.mode==='area'&&MT.pts.length>2)){MT.done=true;mtDraw()}}if(e.target.closest('button[data-undo]')&&MT.pts.length){MT.pts.pop();mtDraw();if(!MT.pts.length)mtPanel(MTT.hint[MT.mode])}});
+mtp.addEventListener('click',e=>{if(e.target.closest('button[data-fin]')){if((MT.mode==='dist'&&MT.pts.length>1)||(MT.mode==='area'&&MT.pts.length>2)){MT.done=true;MT.tEnd=Date.now();mtDraw()}}if(e.target.closest('button[data-undo]')&&MT.pts.length){MT.pts.pop();mtDraw();if(!MT.pts.length)mtPanel(MTT.hint[MT.mode])}});
 map.on('click',e=>{if(!MT.mode)return;if(MT.mode==='xy'){const la=e.latlng.lat.toFixed(6),lo=e.latlng.lng.toFixed(6);mtLayer.clearLayers();mtPt(e.latlng).addTo(mtLayer);
   mtPanel(`<b class="big" dir="ltr">${la}, ${lo}</b><div dir="ltr" style="color:var(--mute)">${mtDms(e.latlng.lat,'N','S')} ${mtDms(e.latlng.lng,'E','W')}</div><button class="ghost" data-copy="${la}, ${lo}">${MTT.copy}</button>`);return}
- if(MT.done){MT.pts=[];MT.done=false;MT.tr=null}
+ if(MT.done){if(Date.now()-(MT.tEnd||0)<350)return;MT.pts=[];MT.done=false;MT.tr=null}
  const near=q=>q&&map.latLngToContainerPoint(q).distanceTo(e.containerPoint)<16,lp=MT.pts[MT.pts.length-1];
- if(near(lp)||(MT.mode==='area'&&MT.pts.length>2&&near(MT.pts[0]))){if((MT.mode==='dist'&&MT.pts.length>1)||(MT.mode==='area'&&MT.pts.length>2)){MT.done=true;mtDraw()}return}
+ if(near(lp)||(MT.mode==='area'&&MT.pts.length>2&&near(MT.pts[0]))){if((MT.mode==='dist'&&MT.pts.length>1)||(MT.mode==='area'&&MT.pts.length>2)){MT.done=true;MT.tEnd=Date.now();mtDraw()}return}
  MT.pts.push(e.latlng);if(MT.mode==='tr'&&MT.pts.length===2){MT.done=true;mtTransect();return}mtDraw()});
-map.on('dblclick',()=>{if((MT.mode==='dist'&&MT.pts.length>1)||(MT.mode==='area'&&MT.pts.length>2)){MT.done=true;mtDraw()}});
+map.on('dblclick',()=>{if((MT.mode==='dist'&&MT.pts.length>1)||(MT.mode==='area'&&MT.pts.length>2)){MT.done=true;MT.tEnd=Date.now();mtDraw()}});
 map.on('mousemove',e=>{mtxy.textContent=e.latlng.lat.toFixed(5)+'°N  '+e.latlng.lng.toFixed(5)+'°E';if(MT.mode&&MT.mode!=='xy'&&MT.pts.length&&!MT.done)mtDraw(e.latlng)});
 mtp.addEventListener('click',e=>{const b=e.target.closest('button[data-copy]');if(b)navigator.clipboard?.writeText(b.dataset.copy).then(()=>{b.textContent=MTT.copied})});
 const mtDms=(v,p,n)=>{const a=Math.abs(v),d=Math.floor(a),m=Math.floor((a-d)*60),s=((a-d)*60-m)*60;return`${d}°${m}′${s.toFixed(1)}″${v>=0?p:n}`};
