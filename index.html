@@ -20,6 +20,14 @@ button.ghost{background:transparent;border:1px solid var(--line)}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--yel);outline-offset:2px}
 select{background:var(--navy2);border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:15px;min-height:40px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.mt a{display:flex!important;align-items:center;justify-content:center;width:34px!important;height:34px!important;line-height:34px}.mt svg{width:19px;height:19px}
+.mt a.on{background:#f7e463!important;color:#0b1433!important}
+.mtp{background:rgba(11,20,51,.95);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:300px;max-height:62vh;overflow:auto;font-size:13px;line-height:1.6;box-shadow:0 4px 18px rgba(0,0,0,.35)}
+.mtp:empty{display:none}.mtp b.big{font-size:18px;color:#f7e463}.mtp table{width:100%;border-collapse:collapse;font-size:12px}.mtp td{padding:1px 4px;border-bottom:1px solid #24336a}
+.mtp button,.mtp select,.mtp input{font-size:12px;min-height:28px;padding:3px 8px}.mtp .x{float:inline-end;cursor:pointer;color:var(--mute);background:none;border:0;font-size:16px;min-height:0;padding:0}
+.mtxy{background:rgba(11,20,51,.85);color:var(--ink);font:12px/1.4 ui-monospace,monospace;padding:3px 8px;border-radius:6px;direction:ltr}
+.mtlab{background:rgba(11,20,51,.9);color:#fff;border:0;font-size:11px;padding:1px 5px;box-shadow:none}.mtlab:before{display:none}
 </style>
 </head>
 <body>
@@ -615,6 +623,99 @@ async function shDraw(){if(!map.hasLayer(shWMS)){shKey='';return}
 map.on('moveend overlayadd',()=>{clearTimeout(shT);shT=setTimeout(shDraw,250)});setTimeout(shDraw,300);
 
 
+const MTT={t:{dist:'قياس مسافة',area:'قياس مساحة',tr:'قطاع عرضي: المسافة بين خطوط الشاطئ',xy:'إحداثيات نقطة',go:'الذهاب إلى إحداثيات',clr:'مسح القياسات'},
+hint:{dist:'اضغط على الخريطة لإضافة نقاط، واضغط مرتين لإنهاء القياس.',area:'اضغط لرسم حدود المنطقة، واضغط مرتين لإغلاقها.',tr:'اضغط نقطة على اليابسة ثم نقطة في البحر، بحيث يقطع الخط خطوط الشاطئ.',xy:'اضغط على أي نقطة لعرض إحداثياتها.'},
+km:'كم',m:'م',km2:'كم²',m2:'م²',fed:'فدان',ha:'هكتار',total:'المسافة',segs:'الأجزاء',area:'المساحة',per:'المحيط',again:'اضغط على الخريطة لبدء قياس جديد.',close:'إغلاق',dl:'تنزيل',copy:'نسخ الإحداثيات',copied:'تم النسخ',
+goT:'أدخل خط العرض ثم خط الطول (درجات عشرية):',go:'اذهب',goH:'مثال: 31.2900, 30.0300 (المعمورة)',loading:'جارٍ حساب التقاطعات…',
+noHit:'الخط لا يقطع أي خط شاطئ. ارسم الخط من اليابسة إلى البحر بحيث يعبر خطوط الشاطئ.',trT:'موقع خط الشاطئ على هذا القطاع',
+trNote:'المسافة مقاسة من النقطة الأولى (على اليابسة). زيادتها = تقدم الشاطئ نحو البحر، ونقصها = تراجع.',rate:'المعدل',myr:'م/سنة',s2:'سنتينل-2',
+ndNote:'خط الماء من الصورة لحظي وغير مصحح للمد، بينما خطوط DE Africa مصححة إلى منسوب 0 م؛ فرق المد في المتوسط صغير (عادة أقل من 10 م أفقيًا على الشواطئ الرملية).',
+ndHow:'لمقارنة الشاطئ اليوم: افتح تبويب الصورة وحمّل صورة سنتينل-2 للموقع ثم ارسم القطاع؛ سيُضاف خط الماء الحالي.',
+between:'المسافة بين',and:'و',yearCol:'السنة',posCol:'الموقع على القطاع',flip:'عكس اتجاه القياس',chartNote:'الأفقي: السنة · الرأسي: المسافة من نقطة البداية (م) · المعين الأصفر: خط ماء سنتينل-2 · المتقطع: الاتجاه العام'};
+
+/* ---------- map tools: distance, area, shoreline transect, coordinates, go-to ---------- */
+map.createPane('mtPane');map.getPane('mtPane').style.zIndex=640;map.getPane('mtPane').style.pointerEvents='none';
+const mtLayer=L.layerGroup().addTo(map),MT={mode:null,pts:[],done:false,flip:false,tr:null};
+const mtK=lat=>[111320*Math.cos(lat*Math.PI/180),110950];
+const fmtLen=m=>m>=1000?(m/1000).toFixed(m>=1e4?1:2)+' '+MTT.km:Math.round(m)+' '+MTT.m;
+const fmtArea=a=>(a>=1e6?(a/1e6).toFixed(2)+' '+MTT.km2:Math.round(a).toLocaleString('en')+' '+MTT.m2)+'<br>'+(a/4200.83).toFixed(a<42008?2:0)+' '+MTT.fed+' · '+(a/1e4).toFixed(2)+' '+MTT.ha;
+function mtArea(ll){const la=ll.reduce((s,p)=>s+p.lat,0)/ll.length,[kx,ky]=mtK(la);let a=0;for(let i=0;i<ll.length;i++){const p=ll[i],q=ll[(i+1)%ll.length];a+=(p.lng*kx)*(q.lat*ky)-(q.lng*kx)*(p.lat*ky)}return Math.abs(a)/2}
+const mtLen=ll=>ll.reduce((s,p,i)=>i?s+map.distance(ll[i-1],p):0,0);
+const MTI={dist:'<path d="M3 17l14-14 4 4-14 14z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/>',area:'<path d="M4 7l6-3 10 5-3 11-11-2z"/>',tr:'<path d="M4 20c3-2 5-8 8-10s6-2 8-6"/><path d="M5 5l14 14" stroke-dasharray="3 2"/>',xy:'<circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>',go:'<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>',clr:'<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>'};
+const MTool=L.Control.extend({options:{position:'topleft'},onAdd(){const d=L.DomUtil.create('div','leaflet-bar mt');
+ d.innerHTML=['dist','area','tr','xy','go','clr'].map(k=>`<a href="#" role="button" data-m="${k}" title="${MTT.t[k]}" aria-label="${MTT.t[k]}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${MTI[k]}</svg></a>`).join('');
+ L.DomEvent.disableClickPropagation(d);d.addEventListener('click',e=>{const a=e.target.closest('a[data-m]');if(!a)return;e.preventDefault();const m=a.dataset.m;if(m==='clr'){mtSet(null,true);return}if(m==='go'){mtSet(null,true);mtGoPanel();return}mtSet(m)});return d}});
+new MTool().addTo(map);
+const MTP=L.Control.extend({options:{position:'topleft'},onAdd(){const d=L.DomUtil.create('div','mtp');d.dir=document.documentElement.dir||'ltr';L.DomEvent.disableClickPropagation(d);L.DomEvent.disableScrollPropagation(d);return d}});
+const mtp=new MTP().addTo(map).getContainer();
+const MTXY=L.Control.extend({options:{position:'topright'},onAdd(){return L.DomUtil.create('div','mtxy')}});const mtxy=new MTXY().addTo(map).getContainer();
+const mtPanel=h=>{mtp.innerHTML=h?`<button class="x" aria-label="${MTT.close}">×</button>`+h:''};
+mtp.addEventListener('click',e=>{if(e.target.closest('.x')){mtSet(null,true)}});
+function mtSet(mode,clear){const nm=clear?null:(MT.mode===mode?null:mode);MT.mode=nm;MT.pts=[];MT.done=false;MT.tr=null;mtLayer.clearLayers();mtPanel(nm?MTT.hint[nm]:null);
+ document.querySelectorAll('.mt a[data-m]').forEach(a=>a.classList.toggle('on',a.dataset.m===nm));
+ map.getContainer().style.cursor=nm?'crosshair':'';for(const p of['overlayPane','markerPane'])map.getPane(p).style.pointerEvents=nm?'none':'';
+ nm?map.doubleClickZoom.disable():map.doubleClickZoom.enable()}
+const mtPt=(ll,col)=>L.circleMarker(ll,{pane:'mtPane',radius:4,color:'#0b1433',weight:1.5,fillColor:col||'#f7e463',fillOpacity:1});
+function mtDraw(rubber){mtLayer.clearLayers();const P=rubber?[...MT.pts,rubber]:MT.pts;if(!P.length)return;
+ if(MT.mode==='area'&&P.length>2)L.polygon(P,{pane:'mtPane',color:'#f7e463',weight:2,fillOpacity:.15,dashArray:MT.done?null:'5 4'}).addTo(mtLayer);
+ else L.polyline(P,{pane:'mtPane',color:'#f7e463',weight:2.5,dashArray:MT.done?null:'5 4'}).addTo(mtLayer);
+ MT.pts.forEach((p,i)=>{const m=mtPt(p).addTo(mtLayer);if(MT.mode==='dist'&&i)m.bindTooltip(fmtLen(mtLen(MT.pts.slice(0,i+1))),{permanent:true,direction:'top',className:'mtlab',offset:[0,-4]})});
+ if(MT.mode==='dist'){const segs=P.slice(1).map((p,i)=>fmtLen(map.distance(P[i],p)));mtPanel(`${MTT.total}: <b class="big">${fmtLen(mtLen(P))}</b>`+(segs.length>1?`<div style="color:var(--mute)">${MTT.segs}: ${segs.join(' + ')}</div>`:'')+`<div style="color:var(--mute)">${MT.done?MTT.again:MTT.hint.dist}</div>`+(MT.done?mtExportBtn():''))}
+ if(MT.mode==='area'&&P.length>2)mtPanel(`${MTT.area}: <b class="big">${fmtArea(mtArea(P))}</b><div>${MTT.per}: ${fmtLen(mtLen([...P,P[0]]))}</div><div style="color:var(--mute)">${MT.done?MTT.again:MTT.hint.area}</div>`+(MT.done?mtExportBtn():''))}
+const mtExportBtn=()=>`<div style="margin-top:6px"><button class="ghost" data-ex="geojson">${MTT.dl} GeoJSON</button></div>`;
+function mtDownload(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
+mtp.addEventListener('click',e=>{const b=e.target.closest('button[data-ex]');if(!b)return;
+ if(b.dataset.ex==='geojson'){const c=MT.pts.map(p=>[+p.lng.toFixed(6),+p.lat.toFixed(6)]);const g=MT.mode==='area'?{type:'Polygon',coordinates:[[...c,c[0]]]}:{type:'LineString',coordinates:c};
+  mtDownload('measure.geojson',JSON.stringify({type:'Feature',geometry:g,properties:MT.mode==='area'?{area_m2:Math.round(mtArea(MT.pts))}:{length_m:Math.round(mtLen(MT.pts))}}),'application/geo+json')}
+ if(b.dataset.ex==='csv'&&MT.tr){const r=MT.tr;mtDownload('shoreline_transect.csv','label,date,position_m,lon,lat\n'+r.rows.map(x=>[x.lab,x.date,x.d.toFixed(1),x.ll.lng.toFixed(6),x.ll.lat.toFixed(6)].join(',')).join('\n'),'text/csv')}
+ if(b.dataset.ex==='flip'&&MT.tr){MT.flip=!MT.flip;mtTransect()}});
+mtp.addEventListener('change',e=>{if(e.target.matches('.trsel'))mtTrPair()});
+map.on('click',e=>{if(!MT.mode)return;if(MT.mode==='xy'){const la=e.latlng.lat.toFixed(6),lo=e.latlng.lng.toFixed(6);mtLayer.clearLayers();mtPt(e.latlng).addTo(mtLayer);
+  mtPanel(`<b class="big" dir="ltr">${la}, ${lo}</b><div dir="ltr" style="color:var(--mute)">${mtDms(e.latlng.lat,'N','S')} ${mtDms(e.latlng.lng,'E','W')}</div><button class="ghost" data-copy="${la}, ${lo}">${MTT.copy}</button>`);return}
+ if(MT.done){MT.pts=[];MT.done=false;MT.tr=null}
+ const lp=MT.pts[MT.pts.length-1];if(lp&&map.latLngToContainerPoint(lp).distanceTo(e.containerPoint)<4)return;
+ MT.pts.push(e.latlng);if(MT.mode==='tr'&&MT.pts.length===2){MT.done=true;mtTransect();return}mtDraw()});
+map.on('dblclick',()=>{if((MT.mode==='dist'&&MT.pts.length>1)||(MT.mode==='area'&&MT.pts.length>2)){MT.done=true;mtDraw()}});
+map.on('mousemove',e=>{mtxy.textContent=e.latlng.lat.toFixed(5)+'°N  '+e.latlng.lng.toFixed(5)+'°E';if(MT.mode&&MT.mode!=='xy'&&MT.pts.length&&!MT.done)mtDraw(e.latlng)});
+mtp.addEventListener('click',e=>{const b=e.target.closest('button[data-copy]');if(b)navigator.clipboard?.writeText(b.dataset.copy).then(()=>{b.textContent=MTT.copied})});
+const mtDms=(v,p,n)=>{const a=Math.abs(v),d=Math.floor(a),m=Math.floor((a-d)*60),s=((a-d)*60-m)*60;return`${d}°${m}′${s.toFixed(1)}″${v>=0?p:n}`};
+function mtGoPanel(){mtPanel(`${MTT.goT}<div style="display:flex;gap:6px;margin-top:6px"><input id="mtGo" dir="ltr" placeholder="31.2900, 30.0300" style="flex:1"><button id="mtGoB">${MTT.go}</button></div><div style="color:var(--mute)">${MTT.goH}</div>`);
+ const go=()=>{const m=$('#mtGo').value.match(/(-?\d+(?:\.\d+)?)\s*[,،\s]\s*(-?\d+(?:\.\d+)?)/);if(!m)return;const ll=L.latLng(+m[1],+m[2]);map.flyTo(ll,15);mtLayer.clearLayers();mtPt(ll,'#e8452c').addTo(mtLayer)};
+ $('#mtGoB').onclick=go;$('#mtGo').onkeydown=e=>{if(e.key==='Enter')go()};$('#mtGo').focus()}
+/* transect: where each annual shoreline (saved DE Africa copy) and the Sentinel-2 NDWI waterline cross the drawn line */
+function mtSegX(a,b,c,d){const r=[b[0]-a[0],b[1]-a[1]],s=[d[0]-c[0],d[1]-c[1]],den=r[0]*s[1]-r[1]*s[0];if(Math.abs(den)<1e-12)return null;
+ const t=((c[0]-a[0])*s[1]-(c[1]-a[1])*s[0])/den,u=((c[0]-a[0])*r[1]-(c[1]-a[1])*r[0])/den;return t>=0&&t<=1&&u>=0&&u<=1?t:null}
+async function mtTransect(){let[A,B]=MT.pts;if(MT.flip)[A,B]=[B,A];mtPanel(MTT.loading);
+ const bb=[Math.min(A.lng,B.lng)-0.003,Math.min(A.lat,B.lat)-0.003,Math.max(A.lng,B.lng)+0.003,Math.max(A.lat,B.lat)+0.003];
+ const fs=await deaCached('shorelines',bb);const[kx,ky]=mtK((A.lat+B.lat)/2),P=q=>[q[0]*kx,q[1]*ky],a=P([A.lng,A.lat]),b=P([B.lng,B.lat]),L2=map.distance(A,B);
+ const hit=cs=>{let bt=null;for(let i=1;i<cs.length;i++){const t=mtSegX(a,b,P(cs[i-1]),P(cs[i]));if(t!=null&&(bt==null||t<bt))bt=t}return bt};
+ const byY={};for(const f of fs){const g=f.geometry;for(const p of(g.type==='LineString'?[g.coordinates]:g.coordinates)){const t=hit(p);const y=f.properties.year;if(t!=null&&(byY[y]==null||t<byY[y]))byY[y]=t}}
+ const at=t=>L.latLng(A.lat+(B.lat-A.lat)*t,A.lng+(B.lng-A.lng)*t);
+ const rows=Object.keys(byY).sort().map(y=>({lab:y,date:y+'-07-01',yr:+y,d:byY[y]*L2,ll:at(byY[y]),col:yrCol(y)}));
+ if(typeof ndLines!=='undefined'&&ndLines&&typeof S!=='undefined'&&S.c){const ll=ndLines.getLatLngs(),parts=Array.isArray(ll[0])?ll:[ll];let bt=null;for(const p of parts){const t=hit(p.map(q=>[q.lng,q.lat]));if(t!=null&&(bt==null||t<bt))bt=t}
+  if(bt!=null){const dt=S.c.date.slice(0,10),fy=+dt.slice(0,4)+((new Date(dt)-new Date(dt.slice(0,4)+'-01-01'))/864e5)/365.25;rows.push({lab:'S2',date:dt,yr:fy,d:bt*L2,ll:at(bt),col:'#f7e463',nd:1})}}
+ MT.tr={A,B,rows};mtLayer.clearLayers();L.polyline([A,B],{pane:'mtPane',color:'#fff',weight:2,dashArray:'6 4'}).addTo(mtLayer);mtPt(A,'#9aa3c7').addTo(mtLayer);
+ for(const r of rows)L.circleMarker(r.ll,{pane:'mtPane',radius:r.nd?5:3.5,color:'#0b1433',weight:1,fillColor:r.col,fillOpacity:1}).addTo(mtLayer);
+ if(!rows.length){mtPanel(MTT.noHit);return}
+ const yr=rows.filter(r=>!r.nd),first=yr[0],last=yr[yr.length-1],nd=rows.find(r=>r.nd);let slope=null;
+ if(yr.length>=3){const mx=yr.reduce((s,r)=>s+r.yr,0)/yr.length,my=yr.reduce((s,r)=>s+r.d,0)/yr.length;slope=yr.reduce((s,r)=>s+(r.yr-mx)*(r.d-my),0)/yr.reduce((s,r)=>s+(r.yr-mx)**2,0)}
+ const sg=v=>(v>0?'+':'')+v.toFixed(1);const opts=rows.map((r,i)=>`<option value="${i}">${r.nd?MTT.s2+' '+r.date:r.lab}</option>`).join('');
+ mtPanel(`<b>${MTT.trT}</b><div style="color:var(--mute)">${MTT.trNote}</div>`+
+  (first&&last&&first!==last?`<div>${first.lab} → ${last.lab}: <b class="big">${sg(last.d-first.d)} ${MTT.m}</b>${slope!=null?` <span style="color:var(--mute)">(${MTT.rate} ${sg(slope)} ${MTT.myr})</span>`:''}</div>`:'')+
+  (nd&&last?`<div>${last.lab} → ${MTT.s2} ${nd.date}: <b class="big" style="color:#f7e463">${sg(nd.d-last.d)} ${MTT.m}</b></div><div style="color:var(--mute);font-size:12px">${MTT.ndNote}</div>`:(typeof ndLines!=='undefined'&&ndLines?'':`<div style="color:var(--mute);font-size:12px">${MTT.ndHow}</div>`))+
+  `<div style="margin:6px 0">${MTT.between} <select class="trsel" id="trA">${opts}</select> ${MTT.and} <select class="trsel" id="trB">${opts}</select> <b id="trD"></b></div>`+mtChart(rows,slope)+
+  `<table><tr><td>${MTT.yearCol}</td><td>${MTT.posCol}</td></tr>${rows.map(r=>`<tr><td><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${r.col}"></i> ${r.nd?MTT.s2+' '+r.date:r.lab}</td><td dir="ltr">${r.d.toFixed(1)} ${MTT.m}</td></tr>`).join('')}</table>`+
+  `<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap"><button class="ghost" data-ex="csv">${MTT.dl} CSV</button><button class="ghost" data-ex="flip">${MTT.flip}</button></div>`);
+ $('#trA').value=String(rows.indexOf(first));$('#trB').value=String(nd?rows.indexOf(nd):rows.indexOf(last));mtTrPair()}
+function mtTrPair(){const r=MT.tr?.rows;if(!r)return;const a=r[+$('#trA').value],b=r[+$('#trB').value];if(a&&b)$('#trD').textContent=Math.abs(b.d-a.d).toFixed(1)+' '+MTT.m}
+function mtChart(rows,slope){const w=272,h=120,xs=rows.map(r=>r.yr),ys=rows.map(r=>r.d),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys),rx=x1-x0||1,ry=y1-y0||1;
+ const X=v=>36+(v-x0)/rx*(w-44),Y=v=>h-16-(v-y0)/ry*(h-26);let s=`<svg width="${w}" height="${h}" style="direction:ltr;display:block;margin:4px 0"><line x1="36" x2="36" y1="4" y2="${h-16}" stroke="#3a4470"/>`+
+  `<text x="32" y="12" fill="#a7b1d6" font-size="10" text-anchor="end">${Math.round(y1)}</text><text x="32" y="${h-16}" fill="#a7b1d6" font-size="10" text-anchor="end">${Math.round(y0)}</text>`+
+  `<text x="36" y="${h-2}" fill="#a7b1d6" font-size="10">${Math.floor(x0)}</text><text x="${w-4}" y="${h-2}" fill="#a7b1d6" font-size="10" text-anchor="end">${Math.floor(x1)}</text>`;
+ const yr=rows.filter(r=>!r.nd);if(slope!=null&&yr.length>=3){const mx=yr.reduce((a,r)=>a+r.yr,0)/yr.length,my=yr.reduce((a,r)=>a+r.d,0)/yr.length,f=v=>my+slope*(v-mx);s+=`<line x1="${X(yr[0].yr)}" y1="${Y(f(yr[0].yr))}" x2="${X(yr[yr.length-1].yr)}" y2="${Y(f(yr[yr.length-1].yr))}" stroke="#a7b1d6" stroke-dasharray="4 3"/>`}
+ for(const r of rows)s+=r.nd?`<rect x="${X(r.yr)-5}" y="${Y(r.d)-5}" width="10" height="10" transform="rotate(45 ${X(r.yr)} ${Y(r.d)})" fill="#f7e463" stroke="#0b1433"/>`:`<circle cx="${X(r.yr)}" cy="${Y(r.d)}" r="3.5" fill="${r.col}"/>`;
+ return s+`</svg><div style="color:var(--mute);font-size:11px">${MTT.chartNote}</div>`}
+
 /* ---------- map legend + click-to-query DE Africa rates ---------- */
 const Lg=L.Control.extend({options:{position:'bottomright'},onAdd(){const d=L.DomUtil.create('div','lg');d.dir=document.documentElement.dir||'ltr';L.DomEvent.disableClickPropagation(d);L.DomEvent.disableScrollPropagation(d);this.d=d;return d}});
 const lg=new Lg().addTo(map);let lgOpen=true;
@@ -637,7 +738,7 @@ async function rcLoad(){if(!map.hasLayer(rcWMS)||map.getZoom()<10){rcLayer.clear
   for(const [ii,f] of j.features.entries()){const p=f.properties,c=f.geometry.coordinates;if(ii%kk&&!(p.rate_time<=-2&&p.certainty==='good'))continue;L.circleMarker([c[1],c[0]],{bubblingMouseEvents:false,radius:z>=12?5:3.5,weight:0,fillColor:rcCol(p),fillOpacity:.95}).bindPopup(()=>rcHtml(p)).addTo(rcLayer)}}catch(e){rcKey=''}}
 map.on('moveend',()=>{clearTimeout(rcT2);rcT2=setTimeout(rcLoad,300)});map.on('overlayadd overlayremove',rcLoad);map.on('zoomend',drawLegend);
 function rcHtml(p){const f=(v,d=2)=>v==null?'–':(+v).toFixed(d);return `<b class="n">${p.rate_time>0?'+':''}${f(p.rate_time)} ${S2.myr}</b> <span class="n">± ${f(1.96*p.se_time)}</span> (${S2.ci})<br>${S2.p}: <span class="n">${f(p.sig_time,3)}</span> · ${S2.cert}: ${esc(S2.certs[p.certainty]||p.certainty)}<br>${S2.nsm}: <span class="n">${f(p.nsm,1)} ${S2.m}</span> · ${S2.sce}: <span class="n">${f(p.sce,1)} ${S2.m}</span><br>${S2.minmax}: <span class="n">${p.max_year??'–'} / ${p.min_year??'–'}</span>${p.valid_obs!=null?` · ${S2.obs}: <span class="n">${p.valid_obs}</span>`:''}<br><span style="color:#5b6488">${S2.period}</span>`}
-map.on('click',async e=>{if(!map.hasLayer(rcWMS))return;if(map.getZoom()>=10){const cp=map.latLngToContainerPoint(e.latlng);let nb=null,nd=15;rcLayer.eachLayer(l=>{const d=map.latLngToContainerPoint(l.getLatLng()).distanceTo(cp);if(d<nd){nd=d;nb=l}});if(nb)nb.openPopup();return}if(map.getZoom()<10){L.popup().setLatLng(e.latlng).setContent(S2.zoomIn).openOn(map);return}
+map.on('click',async e=>{if(MT.mode||!map.hasLayer(rcWMS))return;if(map.getZoom()>=10){const cp=map.latLngToContainerPoint(e.latlng);let nb=null,nd=15;rcLayer.eachLayer(l=>{const d=map.latLngToContainerPoint(l.getLatLng()).distanceTo(cp);if(d<nd){nd=d;nb=l}});if(nb)nb.openPopup();return}if(map.getZoom()<10){L.popup().setLatLng(e.latlng).setContent(S2.zoomIn).openOn(map);return}
  const t=14*360/(256*2**map.getZoom()),b=[e.latlng.lng-t,e.latlng.lat-t,e.latlng.lng+t,e.latlng.lat+t];
  try{const j=await deaGet('rates_of_change',b,300,15000);if(!j.features?.length)return;let best=null,bd=1e9;
   for(const f of j.features){const[x,y]=f.geometry.coordinates;const d=(x-e.latlng.lng)**2+(y-e.latlng.lat)**2;if(d<bd){bd=d;best=f}}
