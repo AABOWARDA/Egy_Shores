@@ -24,7 +24,8 @@ select{background:var(--navy2);border:1px solid var(--line);border-radius:8px;pa
 .mt a{display:flex!important;align-items:center;justify-content:center;width:34px!important;height:34px!important;line-height:34px}.mt svg{width:19px;height:19px}
 .mt a.on{background:#f7e463!important;color:#0b1433!important}
 .mtp{background:rgba(11,20,51,.95);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:300px;max-height:62vh;overflow:auto;font-size:13px;line-height:1.6;box-shadow:0 4px 18px rgba(0,0,0,.35)}
-.mtp:empty{display:none}.mtp b.big{font-size:18px;color:#f7e463}.mtp table{width:100%;border-collapse:collapse;font-size:12px}.mtp td{padding:1px 4px;border-bottom:1px solid #24336a}
+.mtp:empty{display:none}.leaflet-top.leaflet-left .mtp{position:absolute;top:0;left:52px;margin:10px 0 0 0;width:min(300px,calc(100vw - 90px))}
+@media (max-width:760px){.leaflet-top.leaflet-left .mtp{max-height:42vh;font-size:12.5px;padding:8px 10px}.mtp b.big{font-size:16px}}@media (hover:none){.mtxy{display:none}}.mtp b.big{font-size:18px;color:#f7e463}.mtp table{width:100%;border-collapse:collapse;font-size:12px}.mtp td{padding:1px 4px;border-bottom:1px solid #24336a}
 .mtp button,.mtp select,.mtp input{font-size:12px;min-height:28px;padding:3px 8px}.mtp .x{float:inline-end;cursor:pointer;color:var(--mute);background:none;border:0;font-size:16px;min-height:0;padding:0}
 .mtxy{background:rgba(11,20,51,.85);color:var(--ink);font:12px/1.4 ui-monospace,monospace;padding:3px 8px;border-radius:6px;direction:ltr}
 .mtlab{background:rgba(11,20,51,.9);color:#fff;border:0;font-size:11px;padding:1px 5px;box-shadow:none}.mtlab:before{display:none}
@@ -655,8 +656,8 @@ async function shDraw(){if(!map.hasLayer(shWMS)){shKey='';return}
 map.on('moveend overlayadd',()=>{clearTimeout(shT);shT=setTimeout(shDraw,250)});setTimeout(shDraw,300);
 
 
-const MTT={t:{dist:'قياس مسافة',area:'قياس مساحة',tr:'قطاع عرضي: المسافة بين خطوط الشاطئ',xy:'إحداثيات نقطة',go:'الذهاب إلى إحداثيات',clr:'مسح القياسات'},
-hint:{dist:'اضغط على الخريطة لإضافة نقاط، واضغط مرتين لإنهاء القياس.',area:'اضغط لرسم حدود المنطقة، واضغط مرتين لإغلاقها.',tr:'اضغط نقطة على اليابسة ثم نقطة في البحر، بحيث يقطع الخط خطوط الشاطئ.',xy:'اضغط على أي نقطة لعرض إحداثياتها.'},
+const MTT={fin:'إنهاء القياس',undo:'تراجع عن آخر نقطة',t:{dist:'قياس مسافة',area:'قياس مساحة',tr:'قطاع عرضي: المسافة بين خطوط الشاطئ',xy:'إحداثيات نقطة',go:'الذهاب إلى إحداثيات',clr:'مسح القياسات'},
+hint:{dist:'اضغط على الخريطة لإضافة نقاط، ثم اضغط على آخر نقطة مرة أخرى أو زر «إنهاء القياس».',area:'اضغط لرسم حدود المنطقة، ثم اضغط على أول أو آخر نقطة مرة أخرى أو زر «إنهاء القياس».',tr:'اضغط نقطة على اليابسة ثم نقطة في البحر، بحيث يقطع الخط خطوط الشاطئ.',xy:'اضغط على أي نقطة لعرض إحداثياتها.'},
 km:'كم',m:'م',km2:'كم²',m2:'م²',fed:'فدان',ha:'هكتار',total:'المسافة',segs:'الأجزاء',area:'المساحة',per:'المحيط',again:'اضغط على الخريطة لبدء قياس جديد.',close:'إغلاق',dl:'تنزيل',copy:'نسخ الإحداثيات',copied:'تم النسخ',
 goT:'أدخل خط العرض ثم خط الطول (درجات عشرية):',go:'اذهب',goH:'مثال: 31.2900, 30.0300 (المعمورة)',loading:'جارٍ حساب التقاطعات…',
 noHit:'الخط لا يقطع أي خط شاطئ. ارسم الخط من اليابسة إلى البحر بحيث يعبر خطوط الشاطئ.',trT:'موقع خط الشاطئ على هذا القطاع',
@@ -674,11 +675,11 @@ const fmtArea=a=>(a>=1e6?(a/1e6).toFixed(2)+' '+MTT.km2:Math.round(a).toLocaleSt
 function mtArea(ll){const la=ll.reduce((s,p)=>s+p.lat,0)/ll.length,[kx,ky]=mtK(la);let a=0;for(let i=0;i<ll.length;i++){const p=ll[i],q=ll[(i+1)%ll.length];a+=(p.lng*kx)*(q.lat*ky)-(q.lng*kx)*(p.lat*ky)}return Math.abs(a)/2}
 const mtLen=ll=>ll.reduce((s,p,i)=>i?s+map.distance(ll[i-1],p):0,0);
 const MTI={dist:'<path d="M3 17l14-14 4 4-14 14z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/>',area:'<path d="M4 7l6-3 10 5-3 11-11-2z"/>',tr:'<path d="M4 20c3-2 5-8 8-10s6-2 8-6"/><path d="M5 5l14 14" stroke-dasharray="3 2"/>',xy:'<circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>',go:'<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>',clr:'<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>'};
-const MTool=L.Control.extend({options:{position:'topleft'},onAdd(){const d=L.DomUtil.create('div','leaflet-bar mt');
+const MTool=L.Control.extend({options:{position:'topleft'},onAdd(){const d=L.DomUtil.create('div','leaflet-bar mt');L.DomEvent.on(d,'mousemove pointermove touchmove click',L.DomEvent.stopPropagation);
  d.innerHTML=['dist','area','tr','xy','go','clr'].map(k=>`<a href="#" role="button" data-m="${k}" title="${MTT.t[k]}" aria-label="${MTT.t[k]}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${MTI[k]}</svg></a>`).join('');
  L.DomEvent.disableClickPropagation(d);d.addEventListener('click',e=>{const a=e.target.closest('a[data-m]');if(!a)return;e.preventDefault();const m=a.dataset.m;if(m==='clr'){mtSet(null,true);return}if(m==='go'){mtSet(null,true);mtGoPanel();return}mtSet(m)});return d}});
 new MTool().addTo(map);
-const MTP=L.Control.extend({options:{position:'topleft'},onAdd(){const d=L.DomUtil.create('div','mtp');d.dir=document.documentElement.dir||'ltr';L.DomEvent.disableClickPropagation(d);L.DomEvent.disableScrollPropagation(d);return d}});
+const MTP=L.Control.extend({options:{position:'topleft'},onAdd(){const d=L.DomUtil.create('div','mtp');d.dir=document.documentElement.dir||'ltr';L.DomEvent.disableClickPropagation(d);L.DomEvent.on(d,'mousemove pointermove touchmove click',L.DomEvent.stopPropagation);L.DomEvent.disableScrollPropagation(d);return d}});
 const mtp=new MTP().addTo(map).getContainer();
 const MTXY=L.Control.extend({options:{position:'topright'},onAdd(){return L.DomUtil.create('div','mtxy')}});const mtxy=new MTXY().addTo(map).getContainer();
 const mtPanel=h=>{mtp.innerHTML=h?`<button class="x" aria-label="${MTT.close}">×</button>`+h:''};
@@ -692,8 +693,9 @@ function mtDraw(rubber){mtLayer.clearLayers();const P=rubber?[...MT.pts,rubber]:
  if(MT.mode==='area'&&P.length>2)L.polygon(P,{pane:'mtPane',color:'#f7e463',weight:2,fillOpacity:.15,dashArray:MT.done?null:'5 4'}).addTo(mtLayer);
  else L.polyline(P,{pane:'mtPane',color:'#f7e463',weight:2.5,dashArray:MT.done?null:'5 4'}).addTo(mtLayer);
  MT.pts.forEach((p,i)=>{const m=mtPt(p).addTo(mtLayer);if(MT.mode==='dist'&&i)m.bindTooltip(fmtLen(mtLen(MT.pts.slice(0,i+1))),{permanent:true,direction:'top',className:'mtlab',offset:[0,-4]})});
- if(MT.mode==='dist'){const segs=P.slice(1).map((p,i)=>fmtLen(map.distance(P[i],p)));mtPanel(`${MTT.total}: <b class="big">${fmtLen(mtLen(P))}</b>`+(segs.length>1?`<div style="color:var(--mute)">${MTT.segs}: ${segs.join(' + ')}</div>`:'')+`<div style="color:var(--mute)">${MT.done?MTT.again:MTT.hint.dist}</div>`+(MT.done?mtExportBtn():''))}
- if(MT.mode==='area'&&P.length>2)mtPanel(`${MTT.area}: <b class="big">${fmtArea(mtArea(P))}</b><div>${MTT.per}: ${fmtLen(mtLen([...P,P[0]]))}</div><div style="color:var(--mute)">${MT.done?MTT.again:MTT.hint.area}</div>`+(MT.done?mtExportBtn():''))}
+ if(MT.mode==='dist'&&!rubber){const segs=P.slice(1).map((p,i)=>fmtLen(map.distance(P[i],p)));mtPanel(`${MTT.total}: <b class="big">${fmtLen(mtLen(P))}</b>`+(segs.length>1?`<div style="color:var(--mute)">${MTT.segs}: ${segs.join(' + ')}</div>`:'')+`<div style="color:var(--mute)">${MT.done?MTT.again:MTT.hint.dist}</div>`+(MT.done?mtExportBtn():'')+(MT.done?'':`<div style="margin-top:6px;display:flex;gap:6px"><button data-fin>${MTT.fin}</button><button class="ghost" data-undo>${MTT.undo}</button></div>`))}
+ if(!rubber&&MT.mode==='area'&&P.length<=2&&!MT.done)mtPanel(`<div style="color:var(--mute)">${MTT.hint.area}</div>`+(MT.done?'':`<div style="margin-top:6px;display:flex;gap:6px"><button data-fin>${MTT.fin}</button><button class="ghost" data-undo>${MTT.undo}</button></div>`));
+ if(!rubber&&MT.mode==='area'&&P.length>2)mtPanel(`${MTT.area}: <b class="big">${fmtArea(mtArea(P))}</b><div>${MTT.per}: ${fmtLen(mtLen([...P,P[0]]))}</div><div style="color:var(--mute)">${MT.done?MTT.again:MTT.hint.area}</div>`+(MT.done?mtExportBtn():'')+(MT.done?'':`<div style="margin-top:6px;display:flex;gap:6px"><button data-fin>${MTT.fin}</button><button class="ghost" data-undo>${MTT.undo}</button></div>`))}
 const mtExportBtn=()=>`<div style="margin-top:6px"><button class="ghost" data-ex="geojson">${MTT.dl} GeoJSON</button></div>`;
 function mtDownload(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
 mtp.addEventListener('click',e=>{const b=e.target.closest('button[data-ex]');if(!b)return;
@@ -702,10 +704,12 @@ mtp.addEventListener('click',e=>{const b=e.target.closest('button[data-ex]');if(
  if(b.dataset.ex==='csv'&&MT.tr){const r=MT.tr;mtDownload('shoreline_transect.csv','label,date,position_m,lon,lat\n'+r.rows.map(x=>[x.lab,x.date,x.d.toFixed(1),x.ll.lng.toFixed(6),x.ll.lat.toFixed(6)].join(',')).join('\n'),'text/csv')}
  if(b.dataset.ex==='flip'&&MT.tr){MT.flip=!MT.flip;mtTransect()}});
 mtp.addEventListener('change',e=>{if(e.target.matches('.trsel'))mtTrPair()});
+mtp.addEventListener('click',e=>{if(e.target.closest('button[data-fin]')){if((MT.mode==='dist'&&MT.pts.length>1)||(MT.mode==='area'&&MT.pts.length>2)){MT.done=true;mtDraw()}}if(e.target.closest('button[data-undo]')&&MT.pts.length){MT.pts.pop();mtDraw();if(!MT.pts.length)mtPanel(MTT.hint[MT.mode])}});
 map.on('click',e=>{if(!MT.mode)return;if(MT.mode==='xy'){const la=e.latlng.lat.toFixed(6),lo=e.latlng.lng.toFixed(6);mtLayer.clearLayers();mtPt(e.latlng).addTo(mtLayer);
   mtPanel(`<b class="big" dir="ltr">${la}, ${lo}</b><div dir="ltr" style="color:var(--mute)">${mtDms(e.latlng.lat,'N','S')} ${mtDms(e.latlng.lng,'E','W')}</div><button class="ghost" data-copy="${la}, ${lo}">${MTT.copy}</button>`);return}
  if(MT.done){MT.pts=[];MT.done=false;MT.tr=null}
- const lp=MT.pts[MT.pts.length-1];if(lp&&map.latLngToContainerPoint(lp).distanceTo(e.containerPoint)<4)return;
+ const near=q=>q&&map.latLngToContainerPoint(q).distanceTo(e.containerPoint)<16,lp=MT.pts[MT.pts.length-1];
+ if(near(lp)||(MT.mode==='area'&&MT.pts.length>2&&near(MT.pts[0]))){if((MT.mode==='dist'&&MT.pts.length>1)||(MT.mode==='area'&&MT.pts.length>2)){MT.done=true;mtDraw()}return}
  MT.pts.push(e.latlng);if(MT.mode==='tr'&&MT.pts.length===2){MT.done=true;mtTransect();return}mtDraw()});
 map.on('dblclick',()=>{if((MT.mode==='dist'&&MT.pts.length>1)||(MT.mode==='area'&&MT.pts.length>2)){MT.done=true;mtDraw()}});
 map.on('mousemove',e=>{mtxy.textContent=e.latlng.lat.toFixed(5)+'°N  '+e.latlng.lng.toFixed(5)+'°E';if(MT.mode&&MT.mode!=='xy'&&MT.pts.length&&!MT.done)mtDraw(e.latlng)});
@@ -894,7 +898,7 @@ $('#op').addEventListener('input',e=>{if(s2Ov)s2Ov.setOpacity(+e.target.value)})
 
 /* ---------- start ---------- */
 pill('stac','فهرس سنتينل-2: عند الطلب','');
-loadMet();loadHot();setInterval(loadMet,3600e3);renderNawat();loadNews();setInterval(loadNews,1800e3);loadSeg();loadDyn();setTimeout(drawLegend,500);window.__dbg=()=>({DY,DYF,DM,dyLayer,dyStLayer,rcLayer,shFb,shWMS,deaDown,zoom:map.getZoom(),map});
+loadMet();loadHot();setInterval(loadMet,3600e3);renderNawat();loadNews();setInterval(loadNews,1800e3);loadSeg();loadDyn();setTimeout(drawLegend,500);window.__dbg=()=>({DY,DYF,DM,dyLayer,dyStLayer,rcLayer,shFb,shWMS,deaDown,zoom:map.getZoom(),map,MT});
 }
 </script>
 </body>
