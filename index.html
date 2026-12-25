@@ -275,11 +275,18 @@ const pills={};
 function pill(k,label,st){pills[k]={label,st};$('#pills').innerHTML=Object.values(pills).map(p=>`<span class="pill ${p.st}">${esc(p.label)}</span>`).join('')}
 
 /* ---------- map ---------- */
-const map=L.map('map',{preferCanvas:true,zoomControl:true}).fitBounds([[30.75,25.1],[31.95,34.3]]);
+const map=L.map('map',{preferCanvas:true,zoomControl:true,maxZoom:21}).fitBounds([[30.75,25.1],[31.95,34.3]]);
 map.zoomControl.getContainer().querySelectorAll('a').forEach((a,i)=>{a.title=i?'تصغير':'تكبير'});
-const esriBase=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'الصور © Esri ومزوديها'});
-const light=L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors © CARTO'});
-const dark=L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors © CARTO'});
+/* imagery tiles: where Esri has no tile at this zoom (404 with blankTile=false), show the nearest lower-zoom tile enlarged */
+const FbTile=L.TileLayer.extend({createTile(c,done){const t=document.createElement('div'),img=document.createElement('img'),ts=this.getTileSize().x;t.style.overflow='hidden';img.alt='';img.setAttribute('role','presentation');
+ img.style.cssText='position:absolute;left:0;top:0;width:100%;height:100%;max-width:none';t.appendChild(img);let z=c.z,x=c.x,y=c.y,k=0;
+ const url=()=>L.Util.template(this._url,L.extend({},this.options,{x,y,z,s:this._getSubdomain({x,y}),r:''}));
+ img.onload=()=>done(null,t);img.onerror=()=>{if(k>=4||z<=1){done(null,t);return}k++;z--;x=Math.floor(x/2);y=Math.floor(y/2);const s=2**k;
+  img.style.width=img.style.height=ts*s+'px';img.style.left=-(c.x-x*s)*ts+'px';img.style.top=-(c.y-y*s)*ts+'px';img.src=url()};
+ img.src=url();return t}});
+const esriBase=new FbTile('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?blankTile=false',{maxZoom:21,attribution:'الصور © Esri ومزوديها'});
+const light=L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',{maxZoom:21,maxNativeZoom:19,attribution:'© OpenStreetMap contributors © CARTO'});
+const dark=L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{maxZoom:21,maxNativeZoom:19,attribution:'© OpenStreetMap contributors © CARTO'});
 esriBase.addTo(map);
 const wms=(url,layers,o={})=>L.tileLayer.wms(url,{layers,format:'image/png',transparent:true,version:'1.3.0',...o});
 const shWMS=L.layerGroup().addTo(map);/* annual shorelines, drawn from data/dea */
@@ -718,7 +725,7 @@ function mtChart(rows,slope){const w=272,h=120,xs=rows.map(r=>r.yr),ys=rows.map(
 
 /* ---------- map legend + click-to-query DE Africa rates ---------- */
 const Lg=L.Control.extend({options:{position:'bottomright'},onAdd(){const d=L.DomUtil.create('div','lg');d.dir=document.documentElement.dir||'ltr';L.DomEvent.disableClickPropagation(d);L.DomEvent.disableScrollPropagation(d);this.d=d;return d}});
-const lg=new Lg().addTo(map);let lgOpen=true;
+const lg=new Lg().addTo(map);let lgOpen=window.innerWidth>760;
 function drawLegend(){const thr=+$('#thr').value;let h='';
  if(map.hasLayer(hotLayer))h+=`<b>${S2.hotT($('#scale').selectedOptions[0].textContent)}</b>`+[['sev',S2.sev],['ero',S2.ero(thr)],['st',S2.st],['grow',S2.grow(thr)],['unc',S2.unc]].map(([k,t])=>`<div><i style="background:${COL[k]}"></i>${t}</div>`).join('')+`<div style="color:#a7b1d6">${S2.hotNote}</div>`;
  if(map.hasLayer(rcWMS))h+=`<b>${S2.rcT}</b>`+S2.rcCls.map(([c,t])=>`<div><i style="background:${c}"></i>${t}</div>`).join('')+`<div style="color:#a7b1d6">${map.getZoom()>=10?S2.rcHi:DEAT.rcZoom}</div>`;
