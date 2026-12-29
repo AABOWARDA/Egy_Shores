@@ -1,0 +1,28 @@
+name: Threatened residential shoreline
+on:
+  workflow_dispatch:
+  push:
+    paths: [".github/workflows/threat.yml"]
+permissions:
+  contents: write
+concurrency:
+  group: threat
+  cancel-in-progress: true
+jobs:
+  threat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install numpy pandas scipy osmium
+      - run: python scripts/threat.py all
+        timeout-minutes: 80
+      - if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add data/raw/coast_exposure.npz data/threat.json 2>/dev/null || true
+          git diff --cached --quiet || (git commit -m "Threatened residential shoreline" && git pull --rebase -X theirs && git push)

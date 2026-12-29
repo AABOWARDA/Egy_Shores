@@ -1,0 +1,242 @@
+"""Threatened residential shoreline on Egypt's Mediterranean coast -> data/threat.json
+
+Per 100 m shoreline node (the same continuous sea-facing chains as scripts/dynamics.py):
+  * natural fluctuation: robust spread (1.4826 x MAD) of the 2000-2025 annual DE Africa shoreline positions about their linear trend
+  * long-term rate (linear regression, p value), net movement 2000->last year, recent rate 2015-2025 (acceleration)
+  * "real erosion": rate <= -0.5 m/yr, p < 0.05 and net retreat larger than 2 x the natural fluctuation
+  * buildings: Microsoft Global ML Building Footprints + OpenStreetMap buildings (centroids) within 250 m; beach width = distance
+    from the shoreline to the nearest building on the landward side (minus half the building size)
+  * protection: OpenStreetMap breakwaters, groynes, revetments, seawalls, dykes and sea-front retaining walls within 300 m
+Classes (only residential frontage, no protection mapped within 300 m, not a port):
+  A urgent : beach <= 30 m and (real erosion or accelerating retreat)
+  B high   : beach <= 50 m and (real erosion, accelerating, or retreating faster than 0.2 m/yr)
+  C watch  : beach <= 50 m, shoreline stable or advancing
+
+Stages: python scripts/threat.py extract   (network: Microsoft + Geofabrik) -> data/raw/coast_exposure.npz
+        python scripts/threat.py analyze   -> data/threat.json
+"""
+import csv, gzip, io, json, math, os, sys, time, urllib.request
+import numpy as np
+import pandas as pd
+from scipy import stats
+from scipy.spatial import cKDTree
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import dynamics as dyn  # noqa: E402
+
+UA = {"User-Agent": "Egy_Shores threat (github.com/AABOWARDA/Egy_Shores)"}
+MS_LINKS = "https://minedbuildings.z5.web.core.windows.net/global-buildings/dataset-links.csv"
+PBF_URL = "https://download.geofabrik.de/africa/egypt-latest.osm.pbf"
+RAW = "data/raw/coast_exposure.npz"
+
+
+def nodes(root="."):
+    seg = json.load(open(f"{root}/data/segments.json")); F = seg["fields"]
+    S = pd.DataFrame([r[:len(F)] for r in seg["seg"]], columns=F).sort_values("lon").reset_index(drop=True)
+    rs = np.load(f"{root}/data/raw/rates_series.npz")
+    RP = pd.DataFrame(dict(lon=rs["lon"], lat=rs["lat"], rate=rs["rate"], sig=rs["sig"], good=rs["good"]))
+    chains = dyn.build_chains(RP, S)
+    NQ = np.vstack([c["Q"] for c in chains]); NCH = np.concatenate([np.full(len(c["Q"]), i) for i, c in enumerate(chains)])
+    NB = np.concatenate([c["nb"] for c in chains]); NS = np.concatenate([c["s"] for c in chains])
+    return dict(S=S, RP=RP, rs=rs, NQ=NQ, NCH=NCH, NB=NB, NS=NS)
+
+
+def get(url, timeout=600):
+    for t in range(5):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=timeout) as r:
+                return r.read()
+        except Exception as e:  # noqa
+            print("  retry", t + 1, url[:100], repr(e)[:120], flush=True); time.sleep(20 * (t + 1))
+    raise RuntimeError(url)
+
+
+def quadkey(lon, lat, z=9):
+    n = 2 ** z; x = int((lon + 180) / 360 * n); la = math.radians(lat)
+    y = int((1 - math.log(math.tan(la) + 1 / math.cos(la)) / math.pi) / 2 * n)
+    q = ""
+    for i in range(z, 0, -1):
+        d = 0; m = 1 << (i - 1)
+        if x & m: d += 1
+        if y & m: d += 2
+        q += str(d)
+    return q
+
+
+def extract(root="."):
+    N = nodes(root); NQ = N["NQ"]; T = cKDTree(NQ)
+    lon, lat = NQ[:, 0] / dyn.KX + 25, NQ[:, 1] / dyn.KY + 31.2
+    qks = {quadkey(lo + dx, la + dy) for lo, la in zip(lon[::5], lat[::5]) for dx in (-0.012, 0, 0.012) for dy in (-0.012, 0, 0.012)}
+    print("nodes", len(NQ), "quadkeys", len(qks), flush=True)
+    links = list(csv.DictReader(io.StringIO(get(MS_LINKS).decode())))
+    sel = [r for r in links if r["Location"] in ("Egypt",) and r["QuadKey"].lstrip("0") in {q.lstrip("0") for q in qks}]
+    print("Microsoft tiles", len(sel), flush=True)
+    B = []
+    for r in sel:
+        raw = gzip.decompress(get(r["Url"]))
+        kept = 0
+        for line in raw.splitlines():
+            try:
+                g = json.loads(line)["geometry"]; ring = g["coordinates"][0] if g["type"] == "Polygon" else g["coordinates"][0][0]
+            except Exception:  # noqa
+                continue
+            a = np.array(ring); x, y = dyn.xy(a[:, 0], a[:, 1]); cx, cy = x.mean(), y.mean()
+            if T.query([cx, cy], distance_upper_bound=800)[0] == np.inf:
+                continue
+            area = 0.5 * abs(np.dot(x, np.roll(y, 1)) - np.dot(y, np.roll(x, 1)))
+            B.append((cx, cy, area, 0)); kept += 1
+        print(f"  tile {r['QuadKey']}: {kept} buildings near the coast", flush=True)
+    # OpenStreetMap: buildings + protection
+    import osmium
+    pbf = "/tmp/egypt.osm.pbf"
+    if not os.path.exists(pbf):
+        open(pbf, "wb").write(get(PBF_URL, timeout=1800))
+    P = []  # protection points (x, y, type)
+    PT = {"breakwater": 1, "groyne": 2, "revetment": 3, "seawall": 4, "dyke": 5, "retaining_wall": 6, "port": 9}
+
+    def ptype(t):
+        mm = t.get("man_made"); w = t.get("wall"); b = t.get("barrier")
+        if mm in ("breakwater", "groyne", "revetment", "dyke"): return mm
+        if w in ("sea_wall", "seawall") or b in ("sea_wall", "seawall") or mm in ("seawall", "sea_wall"): return "seawall"
+        if b == "retaining_wall" or mm == "embankment": return "retaining_wall"
+        if t.get("leisure") == "marina" or "harbour" in t or t.get("landuse") in ("port", "harbour") or t.get("industrial") == "port": return "port"
+        return None
+
+    class H(osmium.SimpleHandler):
+        def way(self, w):
+            t = {k.k: k.v for k in w.tags}
+            isb = "building" in t; pt = ptype(t)
+            if not isb and not pt:
+                return
+            try:
+                pts = np.array([(n.lon, n.lat) for n in w.nodes])
+            except Exception:  # noqa
+                return
+            if len(pts) == 0:
+                return
+            x, y = dyn.xy(pts[:, 0], pts[:, 1])
+            d, _ = T.query(np.c_[x, y], distance_upper_bound=800)
+            if not np.isfinite(d).any():
+                return
+            if isb:
+                area = 0.5 * abs(np.dot(x, np.roll(y, 1)) - np.dot(y, np.roll(x, 1)))
+                B.append((x.mean(), y.mean(), area, 1))
+            if pt:
+                if pt == "retaining_wall" and np.nanmin(d) > 80:  # only walls right at the shoreline
+                    return
+                for (x0, y0), (x1, y1) in zip(zip(x[:-1], y[:-1]), zip(x[1:], y[1:])):
+                    k = max(2, int(math.hypot(x1 - x0, y1 - y0) / 20) + 1)
+                    for f in np.linspace(0, 1, k):
+                        P.append((x0 + f * (x1 - x0), y0 + f * (y1 - y0), PT[pt]))
+                if len(x) == 1:
+                    P.append((x[0], y[0], PT[pt]))
+
+    H().apply_file(pbf, locations=True, idx="flex_mem")
+    B = np.array(B, float) if B else np.zeros((0, 4)); P = np.array(P, float) if P else np.zeros((0, 3))
+    # drop OSM buildings that duplicate a Microsoft footprint (centroids within 8 m)
+    if len(B):
+        ms, om = B[B[:, 3] == 0], B[B[:, 3] == 1]
+        if len(ms) and len(om):
+            d, _ = cKDTree(ms[:, :2]).query(om[:, :2]); om = om[d > 8]
+        B = np.vstack([ms, om])
+    print("buildings near coast", len(B), "(Microsoft", int((B[:, 3] == 0).sum()), ", OSM extra", int((B[:, 3] == 1).sum()), ")  protection points", len(P), flush=True)
+    np.savez_compressed(f"{root}/{RAW}", bx=B[:, 0], by=B[:, 1], barea=B[:, 2], bsrc=B[:, 3].astype(np.int8),
+                        px=P[:, 0], py=P[:, 1], pt=P[:, 2].astype(np.int8), updated=time.strftime("%Y-%m-%d"))
+
+
+def analyze(root="."):
+    N = nodes(root); NQ, NCH, NB, NS, rs, RP = N["NQ"], N["NCH"], N["NB"], N["NS"], N["rs"], N["RP"]
+    yrs = dyn.YRS.astype(float)
+    D = np.where(rs["dist"] == -32768, np.nan, rs["dist"] / 10.0)
+    px, py = dyn.xy(RP.lon.values, RP.lat.values)
+    dn, inn = cKDTree(NQ).query(np.c_[px, py]); node = np.where(dn < 120, inn, -1)
+    Dn = np.full((len(NQ), len(yrs)), np.nan)
+    for nid in np.unique(node[node >= 0]):
+        with np.errstate(all="ignore"):
+            Dn[nid] = np.nanmedian(D[node == nid], axis=0)
+    n = len(NQ)
+    rate = np.full(n, np.nan); pval = np.full(n, np.nan); sd = np.full(n, np.nan); nsm = np.full(n, np.nan); rec = np.full(n, np.nan); prec = np.full(n, np.nan)
+    for i in range(n):
+        v = Dn[i]; m = np.isfinite(v)
+        if m.sum() < 12:
+            continue
+        r = stats.linregress(yrs[m], v[m]); rate[i], pval[i] = r.slope, r.pvalue
+        res = v[m] - (r.intercept + r.slope * yrs[m]); sd[i] = 1.4826 * np.median(np.abs(res - np.median(res)))
+        idx = np.where(m)[0]; nsm[i] = v[idx[-1]] - v[idx[0]]
+        mr = m & (yrs >= 2015)
+        if mr.sum() >= 6:
+            q = stats.linregress(yrs[mr], v[mr]); rec[i], prec[i] = q.slope, q.pvalue
+    real = (rate <= -0.5) & (pval < 0.05) & (nsm < 0) & (np.abs(nsm) > 2 * np.maximum(sd, 2.5))
+    accel = (rec <= -0.5) & (rec - rate <= -1.0) & (prec < 0.1)
+    within = (rate < 0) & ~real & (np.abs(nsm) <= 2 * np.maximum(sd, 2.5))
+    # exposure
+    E = np.load(f"{root}/{RAW}")
+    BX = np.c_[E["bx"], E["by"]]; BA = E["barea"]; TB = cKDTree(BX)
+    n100 = np.array([len(x) for x in TB.query_ball_point(NQ, 100)]); n250 = np.array([len(x) for x in TB.query_ball_point(NQ, 250)])
+    nvec = np.c_[np.sin(np.radians(NB)), np.cos(np.radians(NB))]
+    beachW = np.full(n, np.nan)
+    for i, lst in enumerate(TB.query_ball_point(NQ, 400)):
+        if not lst:
+            continue
+        v = BX[lst] - NQ[i]; land = (v @ nvec[i]) < 10
+        if land.any():
+            d = np.hypot(v[land, 0], v[land, 1]) - 0.5 * np.sqrt(BA[lst][land])
+            beachW[i] = max(0.0, float(d.min()))
+    PX = np.c_[E["px"], E["py"]]; PT = E["pt"]
+    prot = np.full(n, np.inf); port = np.full(n, np.inf); ptyp = np.zeros(n, int)
+    if len(PX):
+        m = PT != 9
+        if m.any():
+            d, j = cKDTree(PX[m]).query(NQ); prot = d; ptyp = PT[m][j]
+        if (~m).any():
+            port = cKDTree(PX[~m]).query(NQ)[0]
+    resid = (n250 >= 15) & (beachW <= 150)
+    unprot = (prot > 300) & (port > 300)
+    narrow50, narrow30 = beachW <= 50, beachW <= 30
+    cls = np.zeros(n, int)
+    base = resid & unprot
+    cls[base & narrow50] = 3
+    cls[base & narrow50 & (real | accel | (rate <= -0.2))] = 2
+    cls[base & narrow30 & (real | accel)] = 1
+    # stretches: consecutive classified nodes on a chain (gaps of one node allowed), at least 200 m
+    nlon, nlat = NQ[:, 0] / dyn.KX + 25, NQ[:, 1] / dyn.KY + 31.2
+    out = []
+    for c in np.unique(NCH):
+        idx = np.where(NCH == c)[0]; on = cls[idx] > 0; k = 0
+        while k < len(idx):
+            if not on[k]:
+                k += 1; continue
+            j = k
+            while j + 1 < len(idx) and (on[j + 1] or (j + 2 < len(idx) and on[j + 2])):
+                j += 1
+            sl = idx[k:j + 1]; L = (NS[sl[-1]] - NS[sl[0]]) + 100
+            if L >= 200:
+                cc = cls[sl][cls[sl] > 0]; best = int(cc.min()); nb = len(set().union(*[set(x) for x in TB.query_ball_point(NQ[sl], 250)]))
+                f = lambda a: None if not np.isfinite(a).any() else round(float(np.nanmedian(a)), 2)
+                out.append(dict(cls=best, lon=round(float(nlon[sl].mean()), 5), lat=round(float(nlat[sl].mean()), 5), length_m=int(L),
+                                a=[round(float(nlon[sl[0]]), 5), round(float(nlat[sl[0]]), 5)], b=[round(float(nlon[sl[-1]]), 5), round(float(nlat[sl[-1]]), 5)],
+                                buildings=nb, beachMin=None if not np.isfinite(beachW[sl]).any() else round(float(np.nanmin(beachW[sl]))),
+                                beachMed=f(beachW[sl]) and round(f(beachW[sl])), rate=f(rate[sl]), recent=f(rec[sl]), sd=f(sd[sl]), nsm=f(nsm[sl]),
+                                real=round(float(real[sl].mean()), 2), accel=round(float(accel[sl].mean()), 2), protNear=None if not np.isfinite(prot[sl]).any() else int(np.nanmin(prot[sl]))))
+            k = j + 1
+    out.sort(key=lambda s: (s["cls"], -(s["buildings"] or 0)))
+    keep = np.where(np.arange(n) % 2 == 0)[0]
+    st = np.where(real, 1, np.where(accel, 2, np.where(within, 3, np.where(rate >= 0.5, 4, 0))))
+    g = lambda a, d=2: None if not np.isfinite(a) else round(float(a), d)
+    rows = [[round(float(nlon[i]), 5), round(float(nlat[i]), 5), g(rate[i]), g(pval[i], 3), g(sd[i], 1), g(nsm[i], 1), g(rec[i]), int(st[i]),
+             int(n250[i]), g(beachW[i], 0), None if not np.isfinite(prot[i]) else int(min(prot[i], 9999)), int(cls[i])] for i in keep]
+    res = dict(updated=time.strftime("%Y-%m-%dT%H:%MZ", time.gmtime()), exposureDate=str(E["updated"]), period=[2000, 2025],
+               counts=dict(nodes=int(n), real=int(real.sum()), accel=int(accel.sum()), within=int(within.sum()), A=int((cls == 1).sum()), B=int((cls == 2).sum()), C=int((cls == 3).sum()),
+                           buildings=int(len(BX)), protPoints=int((PT != 9).sum()) if len(PT) else 0),
+               nodes=dict(f=["lon", "lat", "rate", "p", "sd", "nsm", "recent", "state", "n250", "beachW", "prot", "cls"], r=rows), stretches=out)
+    json.dump(res, open(f"{root}/data/threat.json", "w"), ensure_ascii=False, separators=(",", ":"))
+    print(json.dumps(res["counts"]), "stretches", len(out), "A", sum(s["cls"] == 1 for s in out), "B", sum(s["cls"] == 2 for s in out), "C", sum(s["cls"] == 3 for s in out))
+    return res
+
+
+if __name__ == "__main__":
+    st = sys.argv[1] if len(sys.argv) > 1 else "all"
+    if st in ("extract", "all"):
+        extract()
+    if st in ("analyze", "all"):
+        analyze()
