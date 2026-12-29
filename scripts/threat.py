@@ -7,7 +7,8 @@ Per 100 m shoreline node (the same continuous sea-facing chains as scripts/dynam
   * buildings: Microsoft Global ML Building Footprints + OpenStreetMap buildings (centroids) within 250 m; beach width = distance
     from the shoreline to the nearest building on the landward side (minus half the building size)
   * protection: OpenStreetMap breakwaters, groynes, revetments, seawalls, dykes and sea-front retaining walls within 300 m
-Classes (only residential frontage, no protection mapped within 300 m, not a port):
+Classes (only residential frontage, no protection mapped within 300 m, not a port; a stretch takes A if >=30% of its nodes are A,
+B if >=30% are A or B, else C; class 4 = a main road at the waterline (corniche, protection likely but unmapped):
   A urgent : beach <= 30 m and (real erosion or accelerating retreat)
   B high   : beach <= 50 m and (real erosion, accelerating, or retreating faster than 0.2 m/yr)
   C watch  : beach <= 50 m, shoreline stable or advancing
@@ -69,8 +70,9 @@ def extract(root="."):
     qks = {quadkey(lo + dx, la + dy) for lo, la in zip(lon[::5], lat[::5]) for dx in (-0.012, 0, 0.012) for dy in (-0.012, 0, 0.012)}
     print("nodes", len(NQ), "quadkeys", len(qks), flush=True)
     links = list(csv.DictReader(io.StringIO(get(MS_LINKS).decode())))
-    sel = [r for r in links if r["Location"] in ("Egypt",) and r["QuadKey"].lstrip("0") in {q.lstrip("0") for q in qks}]
-    print("Microsoft tiles", len(sel), flush=True)
+    sel = [r for r in links if r["QuadKey"] in qks]
+    print("Microsoft tiles", len(sel), "for", len({r["QuadKey"] for r in sel}), "of", len(qks), "quadkeys; locations:", sorted({r["Location"] for r in sel}), flush=True)
+    print("quadkeys with no tile:", sorted(qks - {r["QuadKey"] for r in sel}), flush=True)
     B = []
     for r in sel:
         raw = gzip.decompress(get(r["Url"]))
@@ -92,6 +94,7 @@ def extract(root="."):
     if not os.path.exists(pbf):
         open(pbf, "wb").write(get(PBF_URL, timeout=1800))
     P = []  # protection points (x, y, type)
+    RD = []  # major-road points within 120 m of the shoreline
     PT = {"breakwater": 1, "groyne": 2, "revetment": 3, "seawall": 4, "dyke": 5, "retaining_wall": 6, "port": 9}
 
     def ptype(t):
@@ -105,8 +108,8 @@ def extract(root="."):
     class H(osmium.SimpleHandler):
         def way(self, w):
             t = {k.k: k.v for k in w.tags}
-            isb = "building" in t; pt = ptype(t)
-            if not isb and not pt:
+            isb = "building" in t; pt = ptype(t); hw = t.get("highway") in ("motorway", "trunk", "primary", "secondary", "tertiary", "motorway_link", "trunk_link", "primary_link")
+            if not isb and not pt and not hw:
                 return
             try:
                 pts = np.array([(n.lon, n.lat) for n in w.nodes])
@@ -118,6 +121,14 @@ def extract(root="."):
             d, _ = T.query(np.c_[x, y], distance_upper_bound=800)
             if not np.isfinite(d).any():
                 return
+            if hw:
+                if np.nanmin(d) <= 120:
+                    for (x0, y0), (x1, y1) in zip(zip(x[:-1], y[:-1]), zip(x[1:], y[1:])):
+                        k = max(2, int(math.hypot(x1 - x0, y1 - y0) / 15) + 1)
+                        for f in np.linspace(0, 1, k):
+                            RD.append((x0 + f * (x1 - x0), y0 + f * (y1 - y0)))
+                if not isb and not pt:
+                    return
             if isb:
                 area = 0.5 * abs(np.dot(x, np.roll(y, 1)) - np.dot(y, np.roll(x, 1)))
                 B.append((x.mean(), y.mean(), area, 1))
@@ -140,7 +151,9 @@ def extract(root="."):
             d, _ = cKDTree(ms[:, :2]).query(om[:, :2]); om = om[d > 8]
         B = np.vstack([ms, om])
     print("buildings near coast", len(B), "(Microsoft", int((B[:, 3] == 0).sum()), ", OSM extra", int((B[:, 3] == 1).sum()), ")  protection points", len(P), flush=True)
-    np.savez_compressed(f"{root}/{RAW}", bx=B[:, 0], by=B[:, 1], barea=B[:, 2], bsrc=B[:, 3].astype(np.int8),
+    RD = np.array(RD, float) if RD else np.zeros((0, 2))
+    print("major-road points near the shoreline", len(RD), flush=True)
+    np.savez_compressed(f"{root}/{RAW}", rx=RD[:, 0], ry=RD[:, 1], bx=B[:, 0], by=B[:, 1], barea=B[:, 2], bsrc=B[:, 3].astype(np.int8),
                         px=P[:, 0], py=P[:, 1], pt=P[:, 2].astype(np.int8), updated=time.strftime("%Y-%m-%d"))
 
 
@@ -190,6 +203,10 @@ def analyze(root="."):
             d, j = cKDTree(PX[m]).query(NQ); prot = d; ptyp = PT[m][j]
         if (~m).any():
             port = cKDTree(PX[~m]).query(NQ)[0]
+    road = np.full(n, np.inf)
+    if "rx" in E.files and len(E["rx"]):
+        road = cKDTree(np.c_[E["rx"], E["ry"]]).query(NQ)[0]
+    corniche = road <= 35  # a main road at the waterline: usually a seawall / promenade that OpenStreetMap does not map
     resid = (n250 >= 15) & (beachW <= 150)
     unprot = (prot > 300) & (port > 300)
     narrow50, narrow30 = beachW <= 50, beachW <= 30
@@ -198,6 +215,7 @@ def analyze(root="."):
     cls[base & narrow50] = 3
     cls[base & narrow50 & (real | accel | (rate <= -0.2))] = 2
     cls[base & narrow30 & (real | accel)] = 1
+    cls[(cls > 0) & corniche] = 4  # needs a check: corniche frontage, protection likely but unmapped
     # stretches: consecutive classified nodes on a chain (gaps of one node allowed), at least 200 m
     nlon, nlat = NQ[:, 0] / dyn.KX + 25, NQ[:, 1] / dyn.KY + 31.2
     out = []
@@ -211,7 +229,8 @@ def analyze(root="."):
                 j += 1
             sl = idx[k:j + 1]; L = (NS[sl[-1]] - NS[sl[0]]) + 100
             if L >= 200:
-                cc = cls[sl][cls[sl] > 0]; best = int(cc.min()); nb = len(set().union(*[set(x) for x in TB.query_ball_point(NQ[sl], 250)]))
+                cc = cls[sl][cls[sl] > 0]; share = lambda k: float(np.isin(cls[sl], k).mean())
+                best = 4 if share([4]) >= 0.5 else 1 if share([1]) >= 0.3 else 2 if share([1, 2]) >= 0.3 else 3; nb = len(set().union(*[set(x) for x in TB.query_ball_point(NQ[sl], 250)]))
                 f = lambda a: None if not np.isfinite(a).any() else round(float(np.nanmedian(a)), 2)
                 out.append(dict(cls=best, lon=round(float(nlon[sl].mean()), 5), lat=round(float(nlat[sl].mean()), 5), length_m=int(L),
                                 a=[round(float(nlon[sl[0]]), 5), round(float(nlat[sl[0]]), 5)], b=[round(float(nlon[sl[-1]]), 5), round(float(nlat[sl[-1]]), 5)],
@@ -226,11 +245,11 @@ def analyze(root="."):
     rows = [[round(float(nlon[i]), 5), round(float(nlat[i]), 5), g(rate[i]), g(pval[i], 3), g(sd[i], 1), g(nsm[i], 1), g(rec[i]), int(st[i]),
              int(n250[i]), g(beachW[i], 0), None if not np.isfinite(prot[i]) else int(min(prot[i], 9999)), int(cls[i])] for i in keep]
     res = dict(updated=time.strftime("%Y-%m-%dT%H:%MZ", time.gmtime()), exposureDate=str(E["updated"]), period=[2000, 2025],
-               counts=dict(nodes=int(n), real=int(real.sum()), accel=int(accel.sum()), within=int(within.sum()), A=int((cls == 1).sum()), B=int((cls == 2).sum()), C=int((cls == 3).sum()),
+               counts=dict(nodes=int(n), real=int(real.sum()), accel=int(accel.sum()), within=int(within.sum()), A=int((cls == 1).sum()), B=int((cls == 2).sum()), C=int((cls == 3).sum()), K=int((cls == 4).sum()),
                            buildings=int(len(BX)), protPoints=int((PT != 9).sum()) if len(PT) else 0),
                nodes=dict(f=["lon", "lat", "rate", "p", "sd", "nsm", "recent", "state", "n250", "beachW", "prot", "cls"], r=rows), stretches=out)
     json.dump(res, open(f"{root}/data/threat.json", "w"), ensure_ascii=False, separators=(",", ":"))
-    print(json.dumps(res["counts"]), "stretches", len(out), "A", sum(s["cls"] == 1 for s in out), "B", sum(s["cls"] == 2 for s in out), "C", sum(s["cls"] == 3 for s in out))
+    print(json.dumps(res["counts"]), "stretches", len(out), "A", sum(s["cls"] == 1 for s in out), "B", sum(s["cls"] == 2 for s in out), "C", sum(s["cls"] == 3 for s in out), "corniche", sum(s["cls"] == 4 for s in out))
     return res
 
 
