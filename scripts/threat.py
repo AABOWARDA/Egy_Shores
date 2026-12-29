@@ -4,7 +4,7 @@ Per 100 m shoreline node (the same continuous sea-facing chains as scripts/dynam
   * natural fluctuation: robust spread (1.4826 x MAD) of the 2000-2025 annual DE Africa shoreline positions about their linear trend
   * long-term rate (linear regression, p value), net movement 2000->last year, recent rate 2015-2025 (acceleration)
   * "real erosion": rate <= -0.5 m/yr, p < 0.05 and net retreat larger than 2 x the natural fluctuation
-  * buildings: Microsoft Global ML Building Footprints + OpenStreetMap buildings (centroids) within 250 m; beach width = distance
+  * buildings: Overture Maps buildings (Microsoft ML, Google Open Buildings, OSM, ...) within 250 m; beach width = distance
     from the shoreline to the nearest building on the landward side (minus half the building size)
   * protection: OpenStreetMap breakwaters, groynes, revetments, seawalls, dykes and sea-front retaining walls within 300 m
 Classes (only residential frontage, no protection mapped within 300 m, not a port; a stretch takes A if >=30% of its nodes are A,
@@ -69,26 +69,51 @@ def extract(root="."):
     lon, lat = NQ[:, 0] / dyn.KX + 25, NQ[:, 1] / dyn.KY + 31.2
     qks = {quadkey(lo + dx, la + dy) for lo, la in zip(lon[::5], lat[::5]) for dx in (-0.012, 0, 0.012) for dy in (-0.012, 0, 0.012)}
     print("nodes", len(NQ), "quadkeys", len(qks), flush=True)
-    links = list(csv.DictReader(io.StringIO(get(MS_LINKS).decode())))
-    sel = [r for r in links if r["QuadKey"] in qks]
-    print("Microsoft tiles", len(sel), "for", len({r["QuadKey"] for r in sel}), "of", len(qks), "quadkeys; locations:", sorted({r["Location"] for r in sel}), flush=True)
-    print("quadkeys with no tile:", sorted(qks - {r["QuadKey"] for r in sel}), flush=True)
     B = []
-    for r in sel:
-        raw = gzip.decompress(get(r["Url"]))
+    # buildings: Overture Maps (conflated Microsoft ML, Google Open Buildings, OSM and others), coastal strips only
+    import subprocess, tempfile
+    bins = np.floor((lon - 25) / 0.25).astype(int)
+    for b in np.unique(bins):
+        m = bins == b
+        bb = (lon[m].min() - 0.008, lat[m].min() - 0.008, lon[m].max() + 0.008, lat[m].max() + 0.008)
+        out = tempfile.mktemp(suffix=".geojsonseq")
+        cmd = ["overturemaps", "download", "--bbox=" + ",".join(f"{v:.5f}" for v in bb), "-f", "geojsonseq", "--type=building", "-o", out]
+        for t in range(3):
+            r = subprocess.run(cmd, capture_output=True, text=True)
+            if r.returncode == 0:
+                break
+            print("  overture retry", b, r.stderr[-300:], flush=True); time.sleep(30)
         kept = 0
-        for line in raw.splitlines():
-            try:
-                g = json.loads(line)["geometry"]; ring = g["coordinates"][0] if g["type"] == "Polygon" else g["coordinates"][0][0]
-            except Exception:  # noqa
-                continue
-            a = np.array(ring); x, y = dyn.xy(a[:, 0], a[:, 1]); cx, cy = x.mean(), y.mean()
-            if T.query([cx, cy], distance_upper_bound=800)[0] == np.inf:
-                continue
-            area = 0.5 * abs(np.dot(x, np.roll(y, 1)) - np.dot(y, np.roll(x, 1)))
-            B.append((cx, cy, area, 0)); kept += 1
-        print(f"  tile {r['QuadKey']}: {kept} buildings near the coast", flush=True)
-    # OpenStreetMap: buildings + protection
+        if os.path.exists(out):
+            with open(out) as f:
+                for line in f:
+                    line = line.strip().lstrip("\x1e")
+                    if not line:
+                        continue
+                    try:
+                        g = json.loads(line)["geometry"]; ring = g["coordinates"][0] if g["type"] == "Polygon" else g["coordinates"][0][0]
+                    except Exception:  # noqa
+                        continue
+                    a = np.array(ring); x, y = dyn.xy(a[:, 0], a[:, 1]); cx, cy = x.mean(), y.mean()
+                    if T.query([cx, cy], distance_upper_bound=800)[0] == np.inf:
+                        continue
+                    area = 0.5 * abs(np.dot(x, np.roll(y, 1)) - np.dot(y, np.roll(x, 1)))
+                    B.append((cx, cy, area, 2)); kept += 1
+            os.remove(out)
+        print(f"  strip {25 + b * 0.25:.2f}E: {kept} buildings near the coast", flush=True)
+    if not B:  # fallback: Microsoft tiles
+        links = list(csv.DictReader(io.StringIO(get(MS_LINKS).decode())))
+        for r in [r for r in links if r["QuadKey"] in qks]:
+            for line in gzip.decompress(get(r["Url"])).splitlines():
+                try:
+                    g = json.loads(line)["geometry"]; a = np.array(g["coordinates"][0])
+                except Exception:  # noqa
+                    continue
+                x, y = dyn.xy(a[:, 0], a[:, 1])
+                if T.query([x.mean(), y.mean()], distance_upper_bound=800)[0] != np.inf:
+                    B.append((x.mean(), y.mean(), 0.5 * abs(np.dot(x, np.roll(y, 1)) - np.dot(y, np.roll(x, 1))), 0))
+    HAVE_OVERTURE = any(b[3] == 2 for b in B)
+    # OpenStreetMap: protection, sea-front roads (and buildings only if Overture failed)
     import osmium
     pbf = "/tmp/egypt.osm.pbf"
     if not os.path.exists(pbf):
@@ -129,7 +154,7 @@ def extract(root="."):
                             RD.append((x0 + f * (x1 - x0), y0 + f * (y1 - y0)))
                 if not isb and not pt:
                     return
-            if isb:
+            if isb and not HAVE_OVERTURE:
                 area = 0.5 * abs(np.dot(x, np.roll(y, 1)) - np.dot(y, np.roll(x, 1)))
                 B.append((x.mean(), y.mean(), area, 1))
             if pt:
@@ -145,12 +170,12 @@ def extract(root="."):
     H().apply_file(pbf, locations=True, idx="flex_mem")
     B = np.array(B, float) if B else np.zeros((0, 4)); P = np.array(P, float) if P else np.zeros((0, 3))
     # drop OSM buildings that duplicate a Microsoft footprint (centroids within 8 m)
-    if len(B):
+    if len(B) and not HAVE_OVERTURE:
         ms, om = B[B[:, 3] == 0], B[B[:, 3] == 1]
         if len(ms) and len(om):
             d, _ = cKDTree(ms[:, :2]).query(om[:, :2]); om = om[d > 8]
         B = np.vstack([ms, om])
-    print("buildings near coast", len(B), "(Microsoft", int((B[:, 3] == 0).sum()), ", OSM extra", int((B[:, 3] == 1).sum()), ")  protection points", len(P), flush=True)
+    print("buildings near coast", len(B), "(Overture", int((B[:, 3] == 2).sum()), ", Microsoft", int((B[:, 3] == 0).sum()), ", OSM", int((B[:, 3] == 1).sum()), ")  protection points", len(P), flush=True)
     RD = np.array(RD, float) if RD else np.zeros((0, 2))
     print("major-road points near the shoreline", len(RD), flush=True)
     np.savez_compressed(f"{root}/{RAW}", rx=RD[:, 0], ry=RD[:, 1], bx=B[:, 0], by=B[:, 1], barea=B[:, 2], bsrc=B[:, 3].astype(np.int8),
