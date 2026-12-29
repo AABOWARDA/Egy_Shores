@@ -263,6 +263,16 @@ def analyze(root="."):
                                 beachMed=f(beachW[sl]) and round(f(beachW[sl])), rate=f(rate[sl]), recent=f(rec[sl]), sd=f(sd[sl]), nsm=f(nsm[sl]),
                                 real=round(float(real[sl].mean()), 2), accel=round(float(accel[sl].mean()), 2), protNear=None if not np.isfinite(prot[sl]).any() else int(np.nanmin(prot[sl]))))
             k = j + 1
+    # stretch-level checks: urgent needs real erosion (>=50% of nodes) or acceleration on an eroding stretch;
+    # a stretch whose shoreline positions scatter a lot (sd > 25 m: lagoon mouths, harbours, wet sand) drops one level
+    for s in out:
+        if s["cls"] == 1 and not (s["real"] >= 0.5 or (s["accel"] >= 0.5 and (s["rate"] or 0) < 0)):
+            s["cls"] = 2
+        if s["cls"] == 2 and (s["rate"] or 0) >= 0 and s["real"] < 0.3 and s["accel"] < 0.3:
+            s["cls"] = 3
+        s["noisy"] = bool((s["sd"] or 0) > 25)
+        if s["noisy"] and s["real"] < 0.5 and s["cls"] in (1, 2):
+            s["cls"] += 1
     out.sort(key=lambda s: (s["cls"], -(s["buildings"] or 0)))
     keep = np.where(np.arange(n) % 2 == 0)[0]
     st = np.where(real, 1, np.where(accel, 2, np.where(within, 3, np.where(rate >= 0.5, 4, 0))))
