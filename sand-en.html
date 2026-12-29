@@ -134,6 +134,7 @@ button.dmd.on{outline:2px solid var(--yel)}
     <button role="tab" id="t-hot" aria-selected="false">Erosion</button>
     <button role="tab" id="t-dm" aria-selected="false">Damage</button>
     <button role="tab" id="t-dy" aria-selected="false">Sand & structures</button>
+    <button role="tab" id="t-rk" aria-selected="false">Risk (beta)</button>
     <button role="tab" id="t-img" aria-selected="false">Image</button>
     <button role="tab" id="t-nw" aria-selected="false">Nawat &amp; news</button>
     <button role="tab" id="t-src" aria-selected="false">Sources</button>
@@ -209,6 +210,24 @@ button.dmd.on{outline:2px solid var(--yel)}
       <p><b>Predicted change:</b> sediment continuity, dy/dt = −(1/D) dQ/dx, D = closure depth (Hallermeier 1981) + beach crest height; compared with DE Africa observed rates to calibrate the transport coefficient.</p>
       <p><b>Structures:</b> OpenStreetMap. Effect: updrift vs downdrift shoreline trends against a control stretch, with a change-point test (segmented regression, F test with Bonferroni correction).</p>
       <p><b>Limits:</b> no wave diffraction around structures, no refraction over irregular bathymetry, no wind-driven currents, no sediment sources (drains, nourishment). Without detailed bathymetry, results in bays and harbours are approximate. Structure statistics do not prove causation on their own; they show where field checks are needed.</p>
+    </details>
+  </section>
+  <section class="panel" id="p-rk">
+    <h2 style="font-size:20px">Residential frontage actually at risk <span style="font-size:13px;background:#f39a3b;color:#0b1433;border-radius:6px;padding:2px 8px">beta</span></h2>
+    <p class="note" id="rkUpd" style="margin-top:4px">Loading…</p>
+    <p class="note">We look for stretches where three conditions meet: <b>homes close by</b> (15 or more buildings within 250 m), a <b>narrow beach in front</b> (50 m or less to the first building), and <b>no protection mapped</b> (breakwater, groyne or seawall) within 300 m. They are then ranked by the state of the beach: is the erosion real or natural fluctuation?</p>
+    <div class="big" id="rkBig"></div>
+    <div class="key"><span><i style="background:#e8452c;border:0;height:10px"></i>Urgent: beach ≤ 30 m with real or accelerating erosion</span><span><i style="background:#f39a3b;border:0;height:10px"></i>High: beach ≤ 50 m and retreating</span><span><i style="background:#f7e463;border:0;height:10px"></i>Watch: beach ≤ 50 m, stable</span><span><i style="background:#8fa3ff;border:0;height:10px"></i>Corniche: main road at the waterline, likely protected by an unmapped wall</span></div>
+    <div class="row"><label for="rkF">Show</label><select id="rkF"><option value="2" selected>Urgent and high</option><option value="1">Urgent only</option><option value="3">Urgent, high and watch</option><option value="all">All, with corniche</option></select></div>
+    <ul class="dml" id="rkList"><li>Loading…</li></ul>
+    <h3 style="font-size:16px;margin-top:12px">Real erosion vs natural fluctuation</h3>
+    <p class="note" id="rkNat"></p>
+    <p class="note">In the "Beach state" layer: <span style="color:#e8452c">●</span> real erosion (retreat larger than twice the natural fluctuation, statistically significant) · <span style="color:#b46cff">●</span> retreat accelerating in the last 10 years · <span style="color:#c9b26a">●</span> retreat within natural fluctuation · <span style="color:#4fc1c6">●</span> advancing · <span style="color:#e9ecf5">●</span> stable.</p>
+    <details class="note"><summary>Method, sources and limits</summary>
+      <p><b>Shoreline:</b> DE Africa annual shoreline positions (2000–2025) every 100 m. <b>Rate</b> by linear regression with its p value. <b>Natural fluctuation</b> is the spread of the annual positions about the trend (1.4826 × median absolute deviation), which also contains measurement error. <b>Real erosion</b>: rate ≤ −0.5 m/yr, p < 0.05 and net retreat larger than twice the fluctuation (as in the "beach fluctuation zone" used in New South Wales). <b>Acceleration</b>: the 2015–2025 rate is worse than the 25-year rate by 1 m/yr or more.</p>
+      <p><b>Buildings:</b> Microsoft Global ML Building Footprints (AI-derived from satellite imagery) plus OpenStreetMap buildings. <b>Beach width</b>: distance from the shoreline to the nearest building on the landward side.</p>
+      <p><b>Protection:</b> OpenStreetMap breakwaters, groynes, revetments, seawalls, dykes and sea-front retaining walls. <b>Caution:</b> protection works are incompletely mapped in OpenStreetMap in Egypt, so some stretches classed "unprotected" may in fact be protected; check the high-resolution image before any decision. The official protection register would improve this.</p>
+      <p><b>Not a damage record:</b> a first screening to set field-visit priorities, not a final verdict on any site.</p>
     </details>
   </section>
   <section class="panel" id="p-img">
@@ -337,8 +356,8 @@ L.control.scale({imperial:false}).addTo(map);
 const zc=()=>map.getContainer().classList.toggle('zlo',map.getZoom()<8);map.on('zoomend',zc);zc();
 
 /* ---------- tabs ---------- */
-const tabs=['met','hot','dm','dy','img','nw','src'];
-function tab(k){if(k==='dm'&&!map.hasLayer(dmLayer))dmLayer.addTo(map);if(k==='dy'){if(!map.hasLayer(dyLayer))dyLayer.addTo(map);if(!map.hasLayer(dyStLayer))dyStLayer.addTo(map)}for(const t of tabs){$('#t-'+t).setAttribute('aria-selected',t===k);$('#p-'+t).classList.toggle('on',t===k)}if(k==='met')drawChart()}
+const tabs=['met','hot','dm','dy','rk','img','nw','src'];
+function tab(k){if(k==='rk'&&typeof rkThreat!=='undefined'&&!map.hasLayer(rkThreat))rkThreat.addTo(map);if(k==='dm'&&!map.hasLayer(dmLayer))dmLayer.addTo(map);if(k==='dy'){if(!map.hasLayer(dyLayer))dyLayer.addTo(map);if(!map.hasLayer(dyStLayer))dyStLayer.addTo(map)}for(const t of tabs){$('#t-'+t).setAttribute('aria-selected',t===k);$('#p-'+t).classList.toggle('on',t===k)}if(k==='met')drawChart()}
 for(const t of tabs)$('#t-'+t).addEventListener('click',()=>tab(t));
 
 /* ---------- colour helpers ---------- */
@@ -521,6 +540,13 @@ extra:s=>(s.works?`In ${s.works} the shoreline advanced suddenly on both sides t
 stLine:s=>`updrift ${s.ru>0?'+':''}${s.ru.toFixed(1)}, downdrift ${s.rd>0?'+':''}${s.rd.toFixed(1)}, control ${s.rc==null?'–':(s.rc>0?'+':'')+s.rc.toFixed(1)} m/yr`+(s.tau&&s.p<0.01?` · change in ${s.tau} (${s.ds>0?'+':''}${s.ds.toFixed(1)} m/yr)`:''),
 stNote:s=>DYT.extra(s)+(s.rec?'Very large change (10 m/yr or more) is more likely reclamation or construction at the site itself than sand trapping alone. ':'')+`${DYT.kind(s.kinds)}, ${s.n} element(s), longest ${Math.round(s.len)} m. Net sand transport here runs ${s.dirtEn}. Positive = seaward. `+(s.v===2?'Pattern consistent with sand trapping: accretion updrift and erosion downdrift or after the change year.':s.v===1?'Some sign of an effect, but weaker or inconsistent; needs a field check.':'No clear difference between the two sides.'),
 west:'east to west',east:'west to east'};
+const RKT={layT:'Residential frontage at risk (beta)',layS:'Beach state: real erosion or natural fluctuation',noData:'Not computed yet.',noneSt:'No stretches in this class.',km:'km',m:'m',myr:'m/yr',
+upd:(d,c)=>`Updated ${d} · ${c.nodes.toLocaleString('en')} points every 100 m · ${c.buildings.toLocaleString('en')} buildings near the coast`,
+cl:{1:'Urgent',2:'High',3:'Watch',4:'Corniche: check for a seawall'},st:{1:'Real erosion',2:'Accelerating retreat',3:'Retreat within natural fluctuation',4:'Advancing',0:'Stable'},
+rate:'Rate 2000–2025',recent:'Rate, last 10 years',nsm:'Net change',sd:'Natural fluctuation',bld:'Buildings within 250 m',beach:'Beach width to first building',prot:'Nearest mapped protection',none:'none within 3 km',
+nat:c=>`Of ${c.nodes.toLocaleString('en')} points: <b>${c.real}</b> show real erosion beyond natural fluctuation, <b>${c.accel}</b> show retreat accelerating in the last 10 years, and <b>${c.within}</b> are retreating but within their natural fluctuation, so not yet a hotspot.`,
+sLine:s=>`${(s.length_m/1000).toFixed(1)} km · ${s.buildings} buildings · beach width ${s.beachMin??'–'}–${s.beachMed??'–'} m (min–median)`,
+sLine2:s=>`Rate ${rkF(s.rate)} m/yr, last 10 years ${rkF(s.recent)} · net ${rkF(s.nsm)} m vs fluctuation ±${s.sd??'–'} m · real erosion on ${Math.round(s.real*100)}% of the stretch${s.accel>0?`, accelerating on ${Math.round(s.accel*100)}%`:''}`};
 const DYT_HLS=k=>`Forecast transport gradient implies up to ${Math.abs(k).toFixed(1)} m of retreat in a day`;
 const DYT_ALS=['Watch the beach downdrift of structures and prepare sand for nourishment after the storm'];
 /* ---------- impact-based damage outlook (hazard x exposure x vulnerability) ---------- */
@@ -892,6 +918,32 @@ function cmpMon(){for(const id of['#cmpA','#cmpB']){const s=$(id),m=s.parentElem
 $('#cmpA').addEventListener('change',cmpMon);$('#cmpB').addEventListener('change',cmpMon);$('#cmpGo').addEventListener('click',cmpRun);$('#cmpOff').addEventListener('click',()=>cmpClear(false));
 $('#cmpSw').addEventListener('input',e=>{CMP.x=+e.target.value;cmpClip()});
 
+
+/* ---------- experimental: real erosion vs natural fluctuation, threatened residential stretches ---------- */
+let RK=null;const rkState=L.layerGroup(),rkThreat=L.layerGroup();lc.addOverlay(rkThreat,RKT.layT);lc.addOverlay(rkState,RKT.layS);
+const RKC={1:'#e8452c',2:'#f39a3b',3:'#f7e463',4:'#8fa3ff'},RKS={1:'#e8452c',2:'#b46cff',3:'#c9b26a',4:'#4fc1c6',0:'#e9ecf5'};
+async function loadRk(){try{const j=await getJSON('data/threat.json?t='+Math.floor(Date.now()/36e5),30000);RK=j;const f=j.nodes.f;RK.N=j.nodes.r.map(r=>{const o={};f.forEach((k,i)=>o[k]=r[i]);return o});
+ for(const s of RK.stretches)s.place=null;const c=j.counts,st=j.stretches;
+ $('#rkUpd').textContent=RKT.upd(j.updated.slice(0,10),c);
+ $('#rkBig').innerHTML=[1,2,3,4].map(k=>{const a=st.filter(s=>s.cls===k);return`<div><b style="color:${RKC[k]}">${a.length}</b><span>${esc(RKT.cl[k])} · ${(a.reduce((x,s)=>x+s.length_m,0)/1000).toFixed(1)} ${esc(RKT.km)}</span></div>`}).join('');
+ $('#rkNat').innerHTML=RKT.nat(c);renderRk()}catch(e){console.warn(e);$('#rkList').innerHTML=`<li>${esc(RKT.noData)}</li>`}}
+const rkF=v=>v==null?'–':(v>0?'+':'')+(+v).toFixed(1);
+function rkNodeHtml(n){return`<b>${esc(RKT.st[n.state])}</b><br>${esc(RKT.rate)}: <b class="n">${rkF(n.rate)}</b> ${esc(RKT.myr)}${n.p!=null?` <span style="color:var(--mute)">(p=${n.p})</span>`:''}<br>${esc(RKT.recent)}: <b class="n">${rkF(n.recent)}</b> ${esc(RKT.myr)}<br>${esc(RKT.nsm)}: <b class="n">${rkF(n.nsm)}</b> ${esc(RKT.m)} · ${esc(RKT.sd)}: <b class="n">±${n.sd==null?'–':n.sd}</b> ${esc(RKT.m)}`+
+ `<br>${esc(RKT.bld)}: <b class="n">${n.n250}</b> · ${esc(RKT.beach)}: <b class="n">${n.beachW==null?'–':n.beachW+' '+RKT.m}</b><br>${esc(RKT.prot)}: <b class="n">${n.prot==null||n.prot>3000?RKT.none:n.prot+' '+RKT.m}</b>`}
+function rkStretchHtml(s){if(!s.place)s.place=place(s.lat,s.lon);return`<span class="st" style="background:${RKC[s.cls]};color:#0b1433">${esc(RKT.cl[s.cls])}</span> <b>${esc(s.place)}</b>`+
+ `<div class="why">${esc(RKT.sLine(s))}</div><div class="why" style="color:var(--mute);font-size:12px">${esc(RKT.sLine2(s))}</div>`}
+function renderRk(){if(!RK)return;rkState.clearLayers();rkThreat.clearLayers();
+ for(const n of RK.N){if(n.rate==null)continue;L.circleMarker([n.lat,n.lon],{bubblingMouseEvents:false,radius:3.5,weight:0,fillColor:RKS[n.state],fillOpacity:.9}).bindPopup(()=>`<div style="max-width:270px">${rkNodeHtml(n)}</div>`).addTo(rkState)}
+ const f=$('#rkF').value,ord=RK.stretches.map((s,i)=>i).filter(i=>f==='all'||RK.stretches[i].cls<=+f);
+ RK.stretches.forEach((s,i)=>{const seg=RK.N.filter(n=>n.cls>0&&Math.abs(n.lat-s.lat)<0.03&&Math.abs(n.lon-s.lon)<0.03&&n.lon>=Math.min(s.a[0],s.b[0])-1e-4&&n.lon<=Math.max(s.a[0],s.b[0])+1e-4);
+  const ll=seg.length>1?seg.map(n=>[n.lat,n.lon]):[[s.a[1],s.a[0]],[s.b[1],s.b[0]]];
+  L.polyline(ll,{color:'#0b1433',weight:11,opacity:.8}).addTo(rkThreat);L.polyline(ll,{color:RKC[s.cls],weight:7,opacity:1}).bindPopup(()=>`<div style="max-width:290px">${rkStretchHtml(s)}</div>`).addTo(rkThreat)});
+ $('#rkList').innerHTML=ord.length?ord.slice(0,80).map(i=>`<li tabindex="0" data-i="${i}">${rkStretchHtml(RK.stretches[i])}</li>`).join(''):`<li>${esc(RKT.noneSt)}</li>`;drawLegend()}
+const rkGo=e=>{const li=e.target.closest('li[data-i]');if(!li)return;const s=RK.stretches[+li.dataset.i];if(!map.hasLayer(rkThreat))rkThreat.addTo(map);
+ map.flyToBounds([[Math.min(s.a[1],s.b[1]),Math.min(s.a[0],s.b[0])],[Math.max(s.a[1],s.b[1]),Math.max(s.a[0],s.b[0])]],{maxZoom:16,padding:[60,60],duration:1});
+ L.popup().setLatLng([s.lat,s.lon]).setContent(`<div style="max-width:290px">${rkStretchHtml(s)}</div>`).openOn(map)};
+$('#rkList').addEventListener('click',rkGo);$('#rkList').addEventListener('keydown',e=>{if(e.key==='Enter')rkGo(e)});$('#rkF').addEventListener('change',renderRk);
+
 /* ---------- map legend + click-to-query DE Africa rates ---------- */
 const Lg=L.Control.extend({options:{position:'bottomright'},onAdd(){const d=L.DomUtil.create('div','lg');d.dir=document.documentElement.dir||'ltr';L.DomEvent.disableClickPropagation(d);L.DomEvent.disableScrollPropagation(d);this.d=d;return d}});
 const lg=new Lg().addTo(map);let lgOpen=window.innerWidth>760;
@@ -900,6 +952,8 @@ function drawLegend(){const thr=+$('#thr').value;let h='';
  if(map.hasLayer(rcWMS))h+=`<b>${S2.rcT}</b>`+S2.rcCls.map(([c,t])=>`<div><i style="background:${c}"></i>${t}</div>`).join('')+`<div style="color:#a7b1d6">${map.getZoom()>=10?S2.rcHi:DEAT.rcZoom}</div>`;
  if(map.hasLayer(shWMS))h+=`<b>${S2.shT}</b><div dir="ltr"><div style="height:9px;width:190px;border-radius:3px;background:linear-gradient(to right,${YC.join(',')})"></div><div style="display:flex;justify-content:space-between;width:190px"><span>2000</span><span>2025</span></div></div><div style="color:#a7b1d6;max-width:230px">${DEAT.src(DEA_DATE)}</div>`;
  if(map.hasLayer(dyLayer))h+=`<b>${DYT.layer}</b>`+[['#e8452c','≤ −1'],['#f39a3b','−1…−0.3'],['#e9ecf5','±0.3'],['#4fc1c6','0.3…1'],['#2f7de1','≥ 1']].map(([c,t])=>`<div><i style="background:${c}"></i><span dir="ltr">${t}</span> ${dyMode.startsWith('f')?DYT.mday:dyMode==='win'?DYT.mwin:DYT.myr}</div>`).join('');
+ if(typeof rkThreat!=='undefined'&&map.hasLayer(rkThreat))h+=`<b>${RKT.layT}</b>`+[1,2,3,4].map(v=>`<div><i style="background:${RKC[v]}"></i>${RKT.cl[v]}</div>`).join('');
+ if(typeof rkState!=='undefined'&&map.hasLayer(rkState))h+=`<b>${RKT.layS}</b>`+[1,2,3,4,0].map(v=>`<div><i style="background:${RKS[v]}"></i>${RKT.st[v]}</div>`).join('');
  if(map.hasLayer(dyStLayer))h+=`<b>${DYT.stLayer}</b>`+[2,1,0].map(v=>`<div><i style="background:${dyVc[v]}"></i>${DYT.vl[v]}</div>`).join('');
  if(map.hasLayer(dmLayer))h+=`<b>${DMT.layer}</b>`+[4,3,2,1,0].map(l=>`<div><i style="background:${DMC[l]}"></i>${DMT.lv[l]}</div>`).join('');
  lg.d.innerHTML=h?`<details${lgOpen?' open':''}><summary>${S2.key}</summary>${h}</details>`:'';lg.d.style.display=h?'':'none';
@@ -1038,7 +1092,7 @@ $('#op').addEventListener('input',e=>{if(s2Ov)s2Ov.setOpacity(+e.target.value)})
 
 /* ---------- start ---------- */
 pill('stac','Sentinel-2 catalogue: on demand','');
-loadMet();loadHot();setInterval(loadMet,3600e3);renderNawat();loadNews();setInterval(loadNews,1800e3);loadSeg();loadDyn();setTimeout(drawLegend,500);window.__dbg=()=>({DY,DYF,DM,dyLayer,dyStLayer,rcLayer,shFb,shWMS,deaDown,zoom:map.getZoom(),map,MT,S,CMP,cmpDraw,boxFor,envOf,zoneDef,aoiLayer});
+loadMet();loadHot();setInterval(loadMet,3600e3);renderNawat();loadNews();setInterval(loadNews,1800e3);loadSeg();loadDyn();loadRk();setTimeout(drawLegend,500);window.__dbg=()=>({DY,DYF,DM,dyLayer,dyStLayer,rcLayer,shFb,shWMS,deaDown,zoom:map.getZoom(),map,MT,S,CMP,cmpDraw,boxFor,envOf,zoneDef,aoiLayer});
 }
 </script>
 </body>
