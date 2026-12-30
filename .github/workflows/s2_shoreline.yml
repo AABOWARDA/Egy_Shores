@@ -1,0 +1,36 @@
+name: Sentinel-2 annual shoreline
+on:
+  workflow_dispatch:
+    inputs:
+      lon0: {description: "west longitude", default: "29.6"}
+      lon1: {description: "east longitude", default: "30.1"}
+      years: {description: "years", default: "2025,2026"}
+  push:
+    paths: [".github/workflows/s2_shoreline.yml"]
+permissions:
+  contents: write
+concurrency:
+  group: s2-shoreline
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install numpy pandas scipy rasterio pyproj pystac-client scikit-image shapely
+      - run: python scripts/s2_shoreline.py run ${{ inputs.lon0 || '29.6' }} ${{ inputs.lon1 || '30.1' }} ${{ inputs.years || '2025,2026' }}
+        env:
+          PYTHONPATH: scripts
+      - run: python scripts/s2_shoreline.py merge
+        env:
+          PYTHONPATH: scripts
+      - if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add data/s2 2>/dev/null || true
+          git diff --cached --quiet || (git commit -m "Sentinel-2 annual shoreline" && git pull --rebase -X theirs && git push)
