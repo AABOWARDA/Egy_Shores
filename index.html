@@ -837,15 +837,15 @@ function toKml(L,stamp){const kc=hex=>{const m=hex.match(/\d+/g);return m?'ff'+m
 
 /* ---------- compare two Sentinel-2 dates (swipe) ---------- */
 const CMP={on:false,scA:null,scB:null,ovA:null,ovB:null,lineA:null,lineB:null,div:null,x:.5};
-async function cmpScene(sel){const v=sel.value;if(v==='cur')return{...S};const half=3000;let list;
+async function cmpScene(sel){const v=sel.value;if(v==='cur')return{...S};const half=6000;let list;
  if(v==='month'){const m=sel.parentElement.querySelector('input[type=month]').value;if(!m)throw new Error(MTT.cmpNoMonth);const d0=new Date(m+'-01T00:00:00Z'),d1=new Date(d0);d1.setUTCMonth(d1.getUTCMonth()+1);
   const zone=Math.floor((S.lon+180)/6)+1,ep0=32600+zone,env0=envOf(ep0,boxFor(ep0,S.lat,S.lon,half+600));
   const r=await Promise.allSettled([getJSON(ES_STAC,20000,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({collections:['sentinel-2-l2a'],bbox:env0,limit:40,datetime:d0.toISOString()+'/'+d1.toISOString(),query:{'eo:cloud_cover':{lt:80}}})})]);
-  const inside=c=>c.bbox&&c.bbox[0]<=env0[0]&&c.bbox[1]<=env0[1]&&c.bbox[2]>=env0[2]&&c.bbox[3]>=env0[3];
+  const core=envOf(ep0,boxFor(ep0,S.lat,S.lon,3600)),inside=c=>c.bbox&&c.bbox[0]<=core[0]&&c.bbox[1]<=core[1]&&c.bbox[2]>=core[2]&&c.bbox[3]>=core[3];
   list=r[0].status==='fulfilled'?(r[0].value.features||[]).map(f=>norm(f,'Earth Search')).filter(c=>c&&c.epsg&&inside(c)).sort((a,b)=>(a.cc??99)-(b.cc??99)):[];
   if(!list.length)throw new Error(MTT.cmpNone(m))}
  else list=[S.list[+v]];
- let best=null;for(const c of list.slice(0,6)){try{const b=boxFor(c.epsg,S.lat,S.lon,half),s=await read(c.a.scl,b),x=s.bands[0];let nd=0,cl=0;for(const q of x){if(q===0)nd++;else if(q===3||q===8||q===9||q===10)cl++}c.local=cl/Math.max(1,x.length-nd);if(nd/x.length>0.02)continue;if(!best||c.local<best.local)best=c;if(c.local<0.05)break}catch(e){}}
+ let best=null;for(const c of list.slice(0,6)){try{const b=boxFor(c.epsg,S.lat,S.lon,half),s=await read(c.a.scl,b),x=s.bands[0];let nd=0,cl=0;for(const q of x){if(q===0)nd++;else if(q===3||q===8||q===9||q===10)cl++}c.local=cl/Math.max(1,x.length-nd);if(nd/x.length>0.15)continue;if(!best||c.local<best.local)best=c;if(c.local<0.05)break}catch(e){}}
  if(!best)throw new Error(MTT.cmpRead);const c=best,b=boxFor(c.epsg,S.lat,S.lon,half),[t,g,n]=await Promise.all([read(c.a.tci,b),read(c.a.g,b),read(c.a.n,b)]);
  const ep=t.epsgImg&&t.epsgImg>32600&&t.epsgImg<32800?t.epsgImg:c.epsg,L2=g.cols*g.rows,nd=new Float32Array(L2),G=g.bands[0],N=n.bands[0];let mn=65535;for(let i=0;i<L2;i++){const q=N[i];if(q&&q<mn)mn=q}const off=mn>=1000?1000:0;
  for(let i=0;i<L2;i++){if(G[i]===0||N[i]===0){nd[i]=NaN;continue}const gg=G[i]-off,nn=N[i]-off;nd[i]=gg+nn>0?(gg-nn)/(gg+nn):NaN}
@@ -922,13 +922,13 @@ function epsgOf(f){const p=f.properties||{};let e=p['proj:epsg']||parseInt(Strin
 function norm(f,src){const a=f.assets||{},k=src==='DE Africa'?{tci:'visual',g:'B03',n:'B08',scl:'SCL'}:{tci:'visual',g:'green',n:'nir',scl:'scl'};const o={};
  for(const[x,y]of Object.entries(k)){const as=a[y];if(!as)return null;o[x]={href:s3https(as.href)}}
  return{id:f.id,date:f.properties.datetime,cc:f.properties['eo:cloud_cover'],epsg:epsgOf(f),bbox:f.bbox,src,a:o,tile:(f.properties['odc:region_code']||f.properties['s2:mgrs_tile']||f.properties['grid:code']||'').replace('MGRS-','')}}
-async function candidates(env){const out=[],errs=[];
+async function candidates(env,core=env){const out=[],errs=[];
  const [d,e]=await Promise.allSettled([
   getJSON(`${DEA_STAC}?collections=s2_l2a&bbox=${env.join(',')}&limit=25&sortby=-properties.datetime`,20000),
   getJSON(ES_STAC,20000,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({collections:['sentinel-2-l2a'],bbox:env,limit:25,sortby:[{field:'properties.datetime',direction:'desc'}],query:{'eo:cloud_cover':{lt:90}}})})]);
  if(d.status==='fulfilled'){for(const f of d.value.features||[]){const n=norm(f,'DE Africa');if(n)out.push(n)}pill('stac','فهرس DE Africa ✓','ok')}else{errs.push('فهرس DE Africa: '+d.reason.message);pill('stac','فهرس DE Africa متوقف','bad')}
  if(e.status==='fulfilled'){for(const f of e.value.features||[]){const n=norm(f,'Earth Search');if(n)out.push(n)}pill('es','Earth Search ✓','ok')}else{errs.push('Earth Search: '+e.reason.message);pill('es','Earth Search متوقف','bad')}
- const inside=c=>c.bbox&&c.bbox[0]<=env[0]&&c.bbox[1]<=env[1]&&c.bbox[2]>=env[2]&&c.bbox[3]>=env[3];
+ const inside=c=>c.bbox&&c.bbox[0]<=core[0]&&c.bbox[1]<=core[1]&&c.bbox[2]>=core[2]&&c.bbox[3]>=core[3];
  const seen=new Map();
  for(const c of out.filter(c=>c.epsg&&inside(c)&&(c.cc==null||c.cc<90))){const key=c.date.slice(0,10)+c.tile;const p=seen.get(key);if(!p||(p.src==='DE Africa'&&c.src==='Earth Search'))seen.set(key,c)}
  return{list:[...seen.values()].sort((a,b)=>b.date.localeCompare(a.date)),errs}}
@@ -941,16 +941,16 @@ async function read(asset,box){const im=await img(asset.href);const g=win(im,box
 function boxFor(epsg,lat,lon,half){const P=proj4(zoneDef(epsg));const[x,y]=P.forward([lon,lat]);return{x0:x-half,x1:x+half,y0:y-half,y1:y+half}}
 function envOf(epsg,b){const P=proj4(zoneDef(epsg));const pts=[[b.x0,b.y0],[b.x1,b.y0],[b.x0,b.y1],[b.x1,b.y1]].map(p=>P.inverse(p));const lo=pts.map(p=>p[0]),la=pts.map(p=>p[1]);return[Math.min(...lo),Math.min(...la),Math.max(...lo),Math.max(...la)]}
 
-async function loadImage(lat,lon){if(busy)return;busy=true;$('#go').disabled=true;const half=3000;
+async function loadImage(lat,lon){if(busy)return;busy=true;$('#go').disabled=true;const half=6000;
  try{tab('img');aoiLayer.clearLayers();$('#scene').innerHTML='';
   const zone=Math.floor((lon+180)/6)+1,ep0=32600+zone;const env0=envOf(ep0,boxFor(ep0,lat,lon,half+600));
   ist('جارٍ البحث في فهارس سنتينل-2 (DE Africa وEarth Search)…');
-  const{list,errs}=await candidates(env0);
+  const{list,errs}=await candidates(env0,envOf(ep0,boxFor(ep0,lat,lon,3600)));
   if(!list.length){ist('لا توجد صورة سنتينل-2 تغطي هذه المنطقة بالكامل. '+errs.join('؛ '));return}
   const maxc=+$('#maxc').value/100;let pick=null,best=null,tried=0;
   for(const c of list.slice(0,12)){tried++;ist(`فحص السحب فوق المنطقة: صورة ${c.date.slice(0,10)} (${c.src})، رقم ${tried} من ${Math.min(12,list.length)}…`);
    try{const b=boxFor(c.epsg,lat,lon,half);const s=await read(c.a.scl,b);const v=s.bands[0];let nd=0,cl=0;for(const x of v){if(x===0)nd++;else if(x===3||x===8||x===9||x===10)cl++}
-    const n=v.length,cf=cl/Math.max(1,n-nd);c.local=cf;if(nd/n>0.02)continue;if(!best||cf<best.local)best=c;if(cf<=maxc){pick=c;break}}
+    const n=v.length,cf=cl/Math.max(1,n-nd);c.local=cf;if(nd/n>0.15)continue;if(!best||cf<best.local)best=c;if(cf<=maxc){pick=c;break}}
    catch(e){console.warn('skip',c.src,c.id,e)}}
   if(!pick)pick=best;if(!pick){ist('تعذرت قراءة أي صورة مرشحة. '+errs.join('؛ '));return}
   ist(`جارٍ قراءة نطاقات صورة ${pick.date.slice(0,10)} (الألوان الطبيعية، الأخضر، تحت الأحمر القريب)…`);
@@ -965,7 +965,7 @@ async function loadImage(lat,lon){if(busy)return;busy=true;$('#go').disabled=tru
   for(let i=0;i<L2;i++){if(G[i]===0||N[i]===0){nd[i]=NaN;continue}const gg=G[i]-off,nn=N[i]-off;nd[i]=gg+nn>0?(gg-nn)/(gg+nn):NaN}
   pick.off=off;
   S.nd=nd;
-  $('#scene').innerHTML=`<dt>التاريخ</dt><dd><b>${esc(new Date(pick.date).toLocaleString('ar-EG-u-nu-latn',{dateStyle:'long',timeStyle:'short',timeZone:'Africa/Cairo'}))}</b> بتوقيت القاهرة</dd><dt>المصدر</dt><dd>${esc(pick.src)} · المربع <span class="n">${esc(pick.tile||'–')}</span></dd><dt>السحب</dt><dd><span class="n">${(pick.local*100).toFixed(1)}%</span> فوق المنطقة${pick.cc!=null?' · <span class="n">'+pick.cc.toFixed(1)+'%</span> للمشهد كاملًا':''}</dd><dt>المساحة</dt><dd>6 × 6 كم بدقة 10 م</dd>`;
+  $('#scene').innerHTML=`<dt>التاريخ</dt><dd><b>${esc(new Date(pick.date).toLocaleString('ar-EG-u-nu-latn',{dateStyle:'long',timeStyle:'short',timeZone:'Africa/Cairo'}))}</b> بتوقيت القاهرة</dd><dt>المصدر</dt><dd>${esc(pick.src)} · المربع <span class="n">${esc(pick.tile||'–')}</span></dd><dt>السحب</dt><dd><span class="n">${(pick.local*100).toFixed(1)}%</span> فوق المنطقة${pick.cc!=null?' · <span class="n">'+pick.cc.toFixed(1)+'%</span> للمشهد كاملًا':''}</dd><dt>المساحة</dt><dd>12 × 12 كم بدقة 10 م</dd>`;
   ist(pick.local<=maxc?`تم العثور على أحدث صورة صافية (فُحصت ${tried}).`:`لا توجد صورة بسحب أقل من ${$('#maxc').value}% بين آخر ${list.length} التقاطات؛ تُعرض الأقل سحبًا.`);
   if(map.hasLayer(shWMS))map.removeLayer(shWMS);/* all-years WMS lines clutter the close-up; re-enable from the layer menu */
   await loadVectors();cmpClear(true);drawImage();cmpFill()}
