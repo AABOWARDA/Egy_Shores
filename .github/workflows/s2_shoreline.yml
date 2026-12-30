@@ -2,8 +2,6 @@ name: Sentinel-2 annual shoreline
 on:
   workflow_dispatch:
     inputs:
-      lon0: {description: "west longitude", default: "29.6"}
-      lon1: {description: "east longitude", default: "30.1"}
       years: {description: "years", default: "2025,2026"}
   push:
     paths: [".github/workflows/s2_shoreline.yml"]
@@ -13,24 +11,50 @@ concurrency:
   group: s2-shoreline
   cancel-in-progress: false
 jobs:
-  run:
+  part:
     runs-on: ubuntu-latest
     timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        r: ["25.0 26.5", "26.5 28.0", "28.0 29.0", "29.0 29.6", "29.6 30.1", "30.1 31.0", "31.0 32.0", "32.0 33.0", "33.0 34.3"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
       - run: pip install numpy pandas scipy rasterio pyproj pystac-client scikit-image shapely
-      - run: python scripts/s2_shoreline.py run ${{ inputs.lon0 || '29.6' }} ${{ inputs.lon1 || '30.1' }} ${{ inputs.years || '2025,2026' }}
+      - run: python scripts/s2_shoreline.py run ${{ matrix.r }} ${{ inputs.years || '2025,2026' }}
         env:
           PYTHONPATH: scripts
-      - run: python scripts/s2_shoreline.py merge
+      - id: tag
+        run: echo "t=$(echo '${{ matrix.r }}' | tr ' ' '_')" >> $GITHUB_OUTPUT
+      - uses: actions/upload-artifact@v4
+        with:
+          name: s2-${{ steps.tag.outputs.t }}
+          path: data/s2/*_*.*
+  merge:
+    needs: part
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install numpy pandas scipy
+      - uses: actions/download-artifact@v4
+        with:
+          path: art
+      - run: |
+          rm -f data/s2/part_*.npz data/s2/lines_*.json
+          mkdir -p data/s2 && find art -name 'part_*.npz' -exec cp {} data/s2/ \; && find art -name 'lines_*.json' -exec cp {} data/s2/ \;
+          ls data/s2
+          python scripts/s2_shoreline.py merge
         env:
           PYTHONPATH: scripts
-      - if: always()
-        run: |
+      - run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
-          git add data/s2 2>/dev/null || true
-          git diff --cached --quiet || (git commit -m "Sentinel-2 annual shoreline" && git pull --rebase -X theirs && git push)
+          git add -A data/s2
+          git diff --cached --quiet || (git commit -m "Sentinel-2 annual shoreline (whole coast)" && git pull --rebase -X theirs && git push)
