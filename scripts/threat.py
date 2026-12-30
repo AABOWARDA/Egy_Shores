@@ -182,10 +182,24 @@ def extract(root="."):
                         px=P[:, 0], py=P[:, 1], pt=P[:, 2].astype(np.int8), updated=time.strftime("%Y-%m-%d"))
 
 
-def analyze(root="."):
+def analyze(root=".", s2=False):
+    """s2=True: add the Sentinel-2 shoreline of the latest year(s) (data/s2/s2_dist.npz) to the DE Africa series -> data/threat_s2.json"""
     N = nodes(root); NQ, NCH, NB, NS, rs, RP = N["NQ"], N["NCH"], N["NB"], N["NS"], N["rs"], N["RP"]
     yrs = dyn.YRS.astype(float)
     D = np.where(rs["dist"] == -32768, np.nan, rs["dist"] / 10.0)
+    s2info = None
+    if s2:
+        Z = np.load(f"{root}/data/s2/s2_dist.npz"); last = int(yrs[-1])
+        extra = sorted(int(k[1:]) for k in Z.files if k.startswith("d") and int(k[1:]) > last)
+        for y in extra:
+            # difference method: Sentinel-2 change from the last DE Africa year, added to the DE Africa position of that year,
+            # so any constant offset between the Sentinel-2 and DE Africa (Landsat) shorelines cancels out
+            ch = Z[f"d{y}"].astype(float) - Z[f"d{last}"].astype(float)
+            ch[~np.isfinite(ch) | (np.abs(ch) > 150)] = np.nan
+            D = np.c_[D, D[:, -1] + ch]; yrs = np.r_[yrs, float(y)]
+        a, b = Z[f"d{last}"], D[:, list(yrs).index(float(last))]; m = np.isfinite(a) & np.isfinite(b)
+        s2info = dict(years=extra, base=last, measured=int(np.isfinite(D[:, -1]).sum()), points=int(len(D)),
+                      offsetMedian=round(float(np.median(a[m] - b[m])), 1), offsetSpread=round(float(1.4826 * np.median(np.abs(a[m] - b[m] - np.median(a[m] - b[m])))), 1))
     px, py = dyn.xy(RP.lon.values, RP.lat.values)
     dn, inn = cKDTree(NQ).query(np.c_[px, py]); node = np.where(dn < 120, inn, -1)
     Dn = np.full((len(NQ), len(yrs)), np.nan)
@@ -279,11 +293,11 @@ def analyze(root="."):
     g = lambda a, d=2: None if not np.isfinite(a) else round(float(a), d)
     rows = [[round(float(nlon[i]), 5), round(float(nlat[i]), 5), g(rate[i]), g(pval[i], 3), g(sd[i], 1), g(nsm[i], 1), g(rec[i]), int(st[i]),
              int(n250[i]), g(beachW[i], 0), None if not np.isfinite(prot[i]) else int(min(prot[i], 9999)), int(cls[i])] for i in keep]
-    res = dict(updated=time.strftime("%Y-%m-%dT%H:%MZ", time.gmtime()), exposureDate=str(E["updated"]), period=[2000, 2025],
+    res = dict(updated=time.strftime("%Y-%m-%dT%H:%MZ", time.gmtime()), exposureDate=str(E["updated"]), period=[int(yrs[0]), int(yrs[-1])], recentFrom=2015, s2=s2info,
                counts=dict(nodes=int(n), real=int(real.sum()), accel=int(accel.sum()), within=int(within.sum()), A=int((cls == 1).sum()), B=int((cls == 2).sum()), C=int((cls == 3).sum()), K=int((cls == 4).sum()),
                            buildings=int(len(BX)), protPoints=int((PT != 9).sum()) if len(PT) else 0),
                nodes=dict(f=["lon", "lat", "rate", "p", "sd", "nsm", "recent", "state", "n250", "beachW", "prot", "cls"], r=rows), stretches=out)
-    json.dump(res, open(f"{root}/data/threat.json", "w"), ensure_ascii=False, separators=(",", ":"))
+    json.dump(res, open(f"{root}/data/{'threat_s2' if s2 else 'threat'}.json", "w"), ensure_ascii=False, separators=(",", ":"))
     print(json.dumps(res["counts"]), "stretches", len(out), "A", sum(s["cls"] == 1 for s in out), "B", sum(s["cls"] == 2 for s in out), "C", sum(s["cls"] == 3 for s in out), "corniche", sum(s["cls"] == 4 for s in out))
     return res
 
@@ -294,3 +308,5 @@ if __name__ == "__main__":
         extract()
     if st in ("analyze", "all"):
         analyze()
+    if st in ("s2", "all") and os.path.exists("data/s2/s2_dist.npz"):
+        analyze(s2=True)

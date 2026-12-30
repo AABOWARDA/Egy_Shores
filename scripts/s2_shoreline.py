@@ -106,20 +106,23 @@ def composite(bbox, year):
     w, h = int((x1 - x0) / RES), int((y1 - y0) / RES)
     transform = rt.from_origin(x0, y1, RES, RES)
     items = scenes(bbox, year)
-    stack = []
-    with cf.ThreadPoolExecutor(12) as ex:
+    # int16 stack filled in place; the median is taken in row blocks to keep memory low (busy delta cells have >200 scenes)
+    stack = np.full((len(items), h, w), -32768, np.int16); k = 0
+    with cf.ThreadPoolExecutor(8) as ex:
         for r in ex.map(lambda it: read_scene(it, (f"EPSG:{epsg}", transform, w, h)), items):
             if r is not None:
-                stack.append(r)
-    if len(stack) < 5:
-        return None, len(stack), (epsg, transform)
-    A = np.stack(stack).astype(np.float32)
-    A[A == -32768] = np.nan
-    with np.errstate(all="ignore"):
-        med = np.nanmedian(A, axis=0) / 10000.0
-        cnt = np.isfinite(A).sum(0)
-    med[cnt < 5] = np.nan
-    return med, len(stack), (epsg, transform)
+                stack[k] = r; k += 1
+    if k < 5:
+        return None, k, (epsg, transform)
+    med = np.full((h, w), np.nan, np.float32)
+    for r0 in range(0, h, 64):
+        a = stack[:k, r0:r0 + 64].astype(np.float32); a[a == -32768] = np.nan
+        with np.errstate(all="ignore"):
+            m = np.nanmedian(a, axis=0) / 10000.0
+        m[np.isfinite(a).sum(0) < 5] = np.nan
+        med[r0:r0 + 64] = m
+    del stack
+    return med, k, (epsg, transform)
 
 
 def contours(med, geo):
@@ -219,10 +222,21 @@ def merge(root="."):
         for y, ls in lj.items():
             L[int(y)] += ls
     np.savez_compressed(f"{root}/{OUT}/s2_dist.npz", **{f"d{y}": D[y] for y in years}, **{f"n{y}": NS[y] for y in years})
+    # display copies: 0.25-degree strips (same indexing as data/dea), lines simplified to ~3 m
+    from shapely.geometry import LineString
+    os.makedirs(f"{root}/{OUT}/strips", exist_ok=True)
+    for f in glob.glob(f"{root}/{OUT}/strips/*.json") + glob.glob(f"{root}/{OUT}/shoreline_*.json"):
+        os.remove(f)
     for y in years:
-        json.dump({"type": "FeatureCollection", "features": [{"type": "Feature", "properties": {"year": y},
-                   "geometry": {"type": "LineString", "coordinates": l}} for l in L[y]]},
-                  open(f"{root}/{OUT}/shoreline_{y}.json", "w"), separators=(",", ":"))
+        S = {}
+        for l in L[y]:
+            g = LineString(l).simplify(3e-5)
+            c = [[round(x, 5), round(v, 5)] for x, v in g.coords]
+            if len(c) >= 2:
+                S.setdefault(int((c[0][0] - 25) // 0.25), []).append(c)
+        for i, ls in S.items():
+            json.dump(ls, open(f"{root}/{OUT}/strips/{y}_{i}.json", "w"), separators=(",", ":"))
+        print(y, "strips", len(S), "lines", sum(len(v) for v in S.values()))
     # agreement with DE Africa where both exist
     dea = np.where(rs["dist"] == -32768, np.nan, rs["dist"] / 10.0); yrs = list(rs["years"])
     rep = {"points": int(n), "years": years}
