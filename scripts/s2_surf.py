@@ -23,7 +23,9 @@ import dynamics as dyn  # noqa: E402
 import s2_shoreline as s2s  # noqa: E402
 
 YEARS = (2025, 2026)
-FOAM_NIR, FOAM_BLUE, FOAM_FLAT, FREQ, MINVALID, GLINT, MAXW = 0.12, 0.15, 0.6, 0.3, 20, 0.04, 80.0
+FOAM_NIR = float(os.environ.get("SURF_NIR", 0.12)); FOAM_BLUE = float(os.environ.get("SURF_BLUE", 0.15))
+FOAM_FLAT = float(os.environ.get("SURF_FLAT", 0.6)); FREQ = float(os.environ.get("SURF_FREQ", 0.3))
+MINVALID, GLINT, MAXW = 20, float(os.environ.get("SURF_GLINT", 0.04)), 80.0
 OUT = "data/s2"
 
 
@@ -151,6 +153,7 @@ def run(lon0, lon1, root="."):
             x, y = dyn.xy(F["lon"][m], F["lat"][m]); A = np.c_[x - x.mean(), y - y.mean()]
             u = np.linalg.svd(A, full_matrices=False)[2][0]; o_ = np.argsort(A @ u)
             pts = np.c_[F["lon"][m][o_], F["lat"][m][o_]][::2]
+            print(f"    feature {np.mean(pts[:, 0]):.4f} {np.mean(pts[:, 1]):.4f} len {m.sum() * 10} off {F['meanoff']:.0f} freq {F['meanf']:.2f}", flush=True)
             lines.append(dict(id=fid, len=round(float(F["length"])), off=round(F["meanoff"]), freq=round(F["meanf"], 2),
                               c=np.round(pts, 5).tolist()))
         print(f"  cell {cx:.1f},{cy:.1f}: {k} of {ntot} scenes, {len(feats)} features, kept {kept} ({time.time() - t0:.0f}s)", flush=True)
@@ -173,6 +176,10 @@ def merge(root="."):
         if len(z["lon"]):
             Ps.append(np.c_[z["lon"], z["lat"], [ids.get(int(i), 0) for i in z["fid"]], z["off"], z["freq"]])
     P = np.vstack(Ps) if Ps else np.zeros((0, 5))
+    # length of each kept piece (cells cut features; the run stored the whole feature length)
+    cnt = np.bincount(P[:, 2].astype(int), minlength=off + 1) if len(P) else np.zeros(1)
+    for l in Ls:
+        l["len"] = int(cnt[l["id"]] * 10)
     np.savez_compressed(f"{root}/{OUT}/surf.npz", lon=P[:, 0], lat=P[:, 1], fid=P[:, 2].astype(int), off=P[:, 3], freq=P[:, 4])
     json.dump(Ls, open(f"{root}/{OUT}/surf_lines.json", "w"), separators=(",", ":"))
     print("merged features", len(Ls), "points", len(P))

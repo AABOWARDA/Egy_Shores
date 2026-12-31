@@ -3,6 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       ranges: {description: "JSON list of 'lon0 lon1' ranges (empty = whole coast)", default: ""}
+      params: {description: "test thresholds 'nir blue flat freq' (empty = defaults); a test run does not merge", default: ""}
 permissions:
   contents: write
 concurrency:
@@ -22,7 +23,9 @@ jobs:
         with:
           python-version: "3.11"
       - run: pip install numpy pandas scipy rasterio pyproj pystac-client scikit-image shapely
-      - run: python scripts/s2_surf.py run ${{ matrix.r }}
+      - run: |
+          if [ -n "${{ inputs.params }}" ]; then set -- ${{ inputs.params }}; export SURF_NIR=$1 SURF_BLUE=$2 SURF_FLAT=$3 SURF_FREQ=$4; fi
+          python scripts/s2_surf.py run ${{ matrix.r }}
         env:
           PYTHONPATH: scripts
       - id: tag
@@ -37,7 +40,7 @@ jobs:
             data/s2/surflines_${{ steps.tag.outputs.f }}.json
   merge:
     needs: part
-    if: always()
+    if: ${{ always() && !inputs.params }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
