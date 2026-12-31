@@ -1,0 +1,56 @@
+name: Sentinel-2 persistent surf lines (submerged breakwaters)
+on:
+  workflow_dispatch:
+    inputs:
+      ranges: {description: "JSON list of 'lon0 lon1' ranges (empty = whole coast)", default: ""}
+permissions:
+  contents: write
+concurrency:
+  group: s2-surf
+  cancel-in-progress: false
+jobs:
+  part:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        r: ${{ fromJSON(inputs.ranges || '["25.0 26.5", "26.5 28.0", "28.0 29.0", "29.0 29.6", "29.6 30.1", "30.1 30.55", "30.55 31.0", "31.0 32.0", "32.0 33.0", "33.0 34.3"]') }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install numpy pandas scipy rasterio pyproj pystac-client scikit-image shapely
+      - run: python scripts/s2_surf.py run ${{ matrix.r }}
+        env:
+          PYTHONPATH: scripts
+      - id: tag
+        run: echo "t=$(echo '${{ matrix.r }}' | tr ' ' '_')" >> $GITHUB_OUTPUT
+      - uses: actions/upload-artifact@v4
+        with:
+          name: surf-${{ steps.tag.outputs.t }}
+          path: data/s2/surf*_*.*
+  merge:
+    needs: part
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install numpy pandas scipy
+      - uses: actions/download-artifact@v4
+        with:
+          path: art
+      - run: |
+          mkdir -p data/s2 && find art -name 'surf*_*.*' -exec cp {} data/s2/ \;
+          python scripts/s2_surf.py merge
+        env:
+          PYTHONPATH: scripts
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add -A data/s2
+          git diff --cached --quiet || (git commit -m "Sentinel-2 persistent surf lines" && git pull --rebase -X theirs && git push)
