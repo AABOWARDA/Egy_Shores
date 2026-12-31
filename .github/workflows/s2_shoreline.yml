@@ -29,11 +29,15 @@ jobs:
         env:
           PYTHONPATH: scripts
       - id: tag
-        run: echo "t=$(echo '${{ matrix.r }}' | tr ' ' '_')" >> $GITHUB_OUTPUT
+        run: |
+          echo "t=$(echo '${{ matrix.r }}' | tr ' ' '_')" >> $GITHUB_OUTPUT
+          echo "f=$(python -c "import sys;a,b=map(float,sys.argv[1:]);print(f'{a:.2f}_{b:.2f}')" ${{ matrix.r }})" >> $GITHUB_OUTPUT
       - uses: actions/upload-artifact@v4
         with:
           name: s2-${{ steps.tag.outputs.t }}
-          path: data/s2/*_*.*
+          path: |
+            data/s2/part_${{ steps.tag.outputs.f }}.npz
+            data/s2/lines_${{ steps.tag.outputs.f }}.json
   merge:
     needs: part
     if: always()
