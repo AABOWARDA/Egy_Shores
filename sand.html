@@ -238,6 +238,7 @@ button.dmd.on{outline:2px solid var(--yel)}
      <div class="cr"><span class="tip" tabindex="0" data-tip="أقصى عرض للشاطئ ليدخل المقطع في فئتي «مرتفع» و«مراقبة».">عرض الشاطئ لباقي الفئات ≤</span><input type="number" id="rk_w2" min="5" max="300" step="5" dir="ltr"><span>م</span></div>
      <div class="cr"><span class="tip" tabindex="0" data-tip="يُستبعد المقطع إذا وُجدت منشأة حماية مسجلة في OpenStreetMap (حاجز أمواج، لسان، تكسية، حائط بحري، جسر، حائط ساند) أقرب من هذه المسافة. اجعلها 0 لإلغاء هذا الشرط.">لا حماية مسجلة خلال</span><input type="number" id="rk_pd" min="0" max="3000" step="50" dir="ltr"><span>م</span></div>
      <div class="cr"><span class="tip" tabindex="0" data-tip="يُستبعد المقطع إذا كان أقرب من هذه المسافة إلى ميناء أو مرسى. اجعلها 0 لإلغاء هذا الشرط.">لا ميناء خلال</span><input type="number" id="rk_qd" min="0" max="3000" step="50" dir="ltr"><span>م</span></div>
+     <div class="cr"><input type="checkbox" id="rk_surfOn"><span class="tip" tabindex="0" data-tip="من صور Sentinel-2 لسنتي 2025–2026: أماكن في البحر على بعد 40–900 م من الشاطئ يتكسر عليها الموج (زبد أبيض) في 25% من الصور الصافية على الأقل، بطول 80 م أو أكثر. غالبًا حاجز غاطس أو منخفض، أو شعاب صخرية طبيعية. إذا وقع أقرب خط منها في حدود هذه المسافة يُعد المقطع محميًا.">خطوط تكسر الموج الثابتة (حواجز غاطسة أو شعاب) تُعد حماية خلال</span><input type="number" id="rk_sdist" min="50" max="2000" step="50" dir="ltr"><span>م</span></div>
      <div class="cr"><input type="checkbox" id="rk_corn"><span class="tip" tabindex="0" data-tip="المقاطع التي يمر أمامها طريق رئيسي قريب جدًا من خط الماء تُفصل في فئة «كورنيش»، لأنها غالبًا محمية بحائط بحري غير مسجل.">افصل الكورنيش: طريق رئيسي على بعد ≤</span><input type="number" id="rk_rd" min="5" max="200" step="5" dir="ltr"><span>م من خط الماء</span></div>
      <details><summary>محددات النحر</summary>
       <div class="cr"><span class="tip" tabindex="0" data-tip="أقصى معدل تغير خطي (سالب = تراجع) لتُعد النقطة في نحر مستمر.">نحر مستمر: LRR ≤</span><input type="number" id="rk_lrr" min="-5" max="0" step="0.1" dir="ltr"><span>م/سنة</span></div>
@@ -977,7 +978,7 @@ function rkProt(v){return v==null||v>3000?esc(RKT.none):rkN(v)+' '+esc(RKT.m)}
 function rkNodeHtml(n){return`<table class="rkt">`+rkRow('state',RKT.state,`<b>${esc(RKT.st[n.state])}</b>`)+
  rkRow('lrr',RKT.lrr,rkN(rkF(n.rate))+' '+esc(RKT.myr))+rkRow('p',RKT.p,n.p==null?'–':rkN(n.p))+rkRow('rec',RKT.rec,rkN(rkF(n.recent))+' '+esc(RKT.myr))+
  rkRow('nsm',RKT.nsm,rkN(rkF(n.nsm))+' '+esc(RKT.m))+rkRow('sd',RKT.sd,rkN(n.sd==null?'–':n.sd)+' '+esc(RKT.m))+
- rkRow('bld',RKT.bldS,rkN(n.n250))+rkRow('beach',RKT.beach,n.beachW==null?'–':rkN(n.beachW)+' '+esc(RKT.m))+rkRow('prot',RKT.prot,rkProt(n.prot))+`</table>`}
+ rkRow('bld',RKT.bldS,rkN(n.n250))+rkRow('beach',RKT.beach,n.beachW==null?'–':rkN(n.beachW)+' '+esc(RKT.m))+rkRow('prot',RKT.prot,rkProt(n.prot))+(n.surf!==undefined?rkRow('surf',RKT.surfRow,rkProt(n.surf)):'')+`</table>`}
 function rkStretchHtml(s,full=true){if(!s.place)s.place=place(s.lat,s.lon);const pc=v=>rkN(Math.round(v*100)+'%');
  let h=`<span class="st" style="background:${RKC[s.cls]};color:#0b1433">${esc(RKT.cl[s.cls])}</span> <b>${esc(s.place)}</b><table class="rkt">`;
  if(full)h+=rkRow('cls',RKT.cls,`<b style="color:${RKC[s.cls]}">${esc(RKT.cl[s.cls])}</b>`);
@@ -985,7 +986,7 @@ function rkStretchHtml(s,full=true){if(!s.place)s.place=place(s.lat,s.lon);const
   rkRow('beach',RKT.beachS,rkN((s.beachMin??'–')+' / '+(s.beachMed??'–'))+' '+esc(RKT.m))+rkRow('lrr',RKT.lrr,rkN(rkF(s.rate))+' '+esc(RKT.myr));
  if(full)h+=rkRow('rec',RKT.rec,rkN(rkF(s.recent))+' '+esc(RKT.myr))+rkRow('nsm',RKT.nsm,rkN(rkF(s.nsm))+' '+esc(RKT.m));
  h+=rkRow('sd',RKT.sd,rkN(s.sd??'–')+' '+esc(RKT.m))+rkRow('real',RKT.real,pc(s.real));
- if(full)h+=rkRow('acc',RKT.acc,pc(s.accel))+rkRow('prot',RKT.prot,rkProt(s.protNear));
+ if(full)h+=rkRow('acc',RKT.acc,pc(s.accel))+rkRow('prot',RKT.prot,rkProt(s.protNear))+rkRow('surf',RKT.surfRow,rkProt(s.surfNear));
  return h+`</table>`+(s.noisy?`<div class="why" style="color:#f39a3b;font-size:12px">${esc(RKT.noisy)}</div>`:'')}
 /* hover (after a short pause), keyboard focus or tap shows a definition */
 const tipBox=document.createElement('div');tipBox.id='tipbox';tipBox.setAttribute('role','tooltip');document.body.appendChild(tipBox);let tipT=0,tipEl=null;
@@ -997,7 +998,7 @@ document.addEventListener('focusin',e=>{const el=e.target.closest&&e.target.clos
 document.addEventListener('click',e=>{const el=e.target.closest&&e.target.closest('[data-tip]');if(el){e.stopPropagation();tipShow(el)}else if(tipEl)tipHide()},true);
 document.addEventListener('scroll',tipHide,true);map.on('movestart zoomstart',tipHide);
 /* risk classification in the browser — same rules as scripts/threat.py */
-const RKDEF={src:'dea',R:250,nMin:15,w1:30,w2:50,pd:300,qd:300,corn:true,rd:35,lrr:-0.5,ps:0.05,k:2,acc:1,lmin:200};
+const RKDEF={src:'dea',R:250,nMin:15,w1:30,w2:50,pd:300,qd:300,surfOn:true,sdist:300,corn:true,rd:35,lrr:-0.5,ps:0.05,k:2,acc:1,lmin:200};
 function rkCalc(D,o){const n=D.n,S=D[o.src==='s2'&&D.s2?'s2':'dea'],cR=D['c'+o.R],oR=D['o'+o.R];
  const nn=v=>v==null?NaN:v,med=a=>{const b=a.filter(Number.isFinite).sort((x,y)=>x-y);if(!b.length)return null;const m=b.length>>1;return b.length%2?b[m]:(b[m-1]+b[m])/2};
  const real=new Uint8Array(n),acc=new Uint8Array(n),st=new Uint8Array(n),cls=new Uint8Array(n),bw=new Float64Array(n);
@@ -1006,7 +1007,7 @@ function rkCalc(D,o){const n=D.n,S=D[o.src==='s2'&&D.s2?'s2':'dea'],cR=D['c'+o.R
   real[i]=r<=o.lrr&&p<o.ps&&ns<0&&Math.abs(ns)>tol?1:0;acc[i]=rc<=-0.5&&rc-r<=-o.acc&&pr<0.1?1:0;
   const within=r<0&&!real[i]&&Math.abs(ns)<=tol;st[i]=real[i]?1:acc[i]?2:within?3:r>=0.5?4:0;
   let w=nn(D.bw[i]);if(S.shift&&Number.isFinite(w)&&S.shift[i]!=null)w=Math.max(0,w+S.shift[i]);bw[i]=w;
-  const base=cR[i]>=o.nMin&&w<=150&&nn(D.prot[i])>o.pd&&nn(D.port[i])>o.qd;let c=0;
+  const base=cR[i]>=o.nMin&&w<=150&&nn(D.prot[i])>o.pd&&nn(D.port[i])>o.qd&&(!o.surfOn||!D.surf||nn(D.surf[i])>o.sdist);let c=0;
   if(base&&w<=o.w2){c=3;if(real[i]||acc[i]||r<=-0.2)c=2;if(w<=o.w1&&(real[i]||acc[i]))c=1;if(o.corn&&nn(D.road[i])<=o.rd)c=4}
   cls[i]=c}
  const out=[];let i=0;
@@ -1019,7 +1020,7 @@ function rkCalc(D,o){const n=D.n,S=D[o.src==='s2'&&D.s2?'s2':'dea'],cR=D['c'+o.R
     buildings:ix.reduce((a,k)=>a+oR[k],0),beachMin:bws.length?Math.round(Math.min(...bws)):null,beachMed:bws.length?Math.round(med(bws)):null,
     rate:f(ix.map(k=>nn(S.rate[k]))),recent:f(ix.map(k=>nn(S.rec[k]))),sd:(m=>m==null?null:Math.round(m*10)/10)(med(ix.map(k=>nn(S.sd[k])))),nsm:f(ix.map(k=>nn(S.nsm[k]))),
     real:Math.round(ix.reduce((a,k)=>a+real[k],0)/ix.length*100)/100,accel:Math.round(ix.reduce((a,k)=>a+acc[k],0)/ix.length*100)/100,
-    protNear:Math.min(...ix.map(k=>nn(D.prot[k])).filter(Number.isFinite))};
+    protNear:Math.min(...ix.map(k=>nn(D.prot[k])).filter(Number.isFinite)),surfNear:D.surf?Math.min(...ix.map(k=>nn(D.surf[k])).filter(Number.isFinite)):null};if(!Number.isFinite(s.surfNear))s.surfNear=null;
    if(!Number.isFinite(s.protNear))s.protNear=null;
    if(s.cls===1&&!(s.real>=.5||(s.accel>=.5&&(s.rate||0)<0)))s.cls=2;
    if(s.cls===2&&(s.rate||0)>=0&&s.real<.3&&s.accel<.3)s.cls=3;
@@ -1044,7 +1045,7 @@ Object.assign(RKT,{hiBox:"المقطع المحدد",hiFront:"خط بداية ا
    sd:`التباين الطبيعي (σ): الانحراف المعياري المتين لبواقي المواقع السنوية حول خط الاتجاه (σ = 1.4826 × MAD). يمثل التغير الموسمي وأثر العواصف وخطأ القياس. يُعد التراجع نحرًا مستمرًا إذا تجاوز ${o.k}σ (بحد أدنى σ = 2.5 م).`,
    beach:`المسافة الأفقية من خط الشاطئ (${o.src==='s2'?'خط 2026 من Sentinel-2':'DE Africa لسنة 2025'}) إلى أقرب مبنى ناحية اليابسة، مطروحًا منها نصف بُعد المبنى. الأدنى = أضيق نقطة في المقطع، والوسيط = القيمة الوسطى لنقاطه.`}}),upd2:(d,n)=>`بيانات ${d} · ${n.toLocaleString('en')} نقطة كل 100 م على الساحل`});
 let RKD=null;const rkHi=L.layerGroup().addTo(map);map.createPane('rkhi').style.zIndex=450;
-const RKF=['nMin','R','w1','w2','pd','qd','corn','rd','lrr','ps','k','acc','lmin'];
+const RKF=['nMin','R','w1','w2','pd','qd','surfOn','sdist','corn','rd','lrr','ps','k','acc','lmin'];
 function rkRead(){const o={...RKDEF,src:$('#rkSrc').value};for(const k of RKF){const e=$('#rk_'+k);if(!e)continue;if(e.type==='checkbox')o[k]=e.checked;else{const v=parseFloat(e.value);o[k]=Number.isFinite(v)?v:RKDEF[k]}}return o}
 function rkWrite(o){$('#rkSrc').value=o.src;for(const k of RKF){const e=$('#rk_'+k);if(!e)continue;if(e.type==='checkbox')e.checked=!!o[k];else e.value=o[k]}}
 function rkMarkChanged(o){for(const k of RKF){const e=$('#rk_'+k);if(e)e.closest('.cr').classList.toggle('chg',o[k]!==RKDEF[k])}}
@@ -1066,7 +1067,7 @@ let rkT=0;const rkLater=()=>{clearTimeout(rkT);rkT=setTimeout(rkRun,350)};
 $('#rkCrit').addEventListener('input',e=>{if(e.target.matches('input,select'))rkLater()});$('#rkCrit').addEventListener('change',e=>{if(e.target.matches('input,select'))rkLater()});
 $('#rkReset').addEventListener('click',()=>{rkWrite(RKDEF);rkRun()});
 function rkNode(i){const D=RKD,S=D[RK.s2?'s2':'dea'];return{lat:D.lat[i],lon:D.lon[i],rate:S.rate[i],p:S.p[i],recent:S.rec[i],nsm:S.nsm[i]==null?null:Math.round(S.nsm[i]*10)/10,sd:S.sd[i]==null?null:Math.round(S.sd[i]*10)/10,
- state:RK.R.st[i],n250:D['c'+RK.o.R][i],beachW:Number.isFinite(RK.R.bw[i])?Math.round(RK.R.bw[i]):null,prot:D.prot[i]}}
+ state:RK.R.st[i],surf:D.surf?D.surf[i]:undefined,n250:D['c'+RK.o.R][i],beachW:Number.isFinite(RK.R.bw[i])?Math.round(RK.R.bw[i]):null,prot:D.prot[i]}}
 function rkHighlight(s){rkHi.clearLayers();const D=RKD,ix=[];for(let k=s.i0;k<=s.i1;k++)ix.push(k);
  let la0=90,la1=-90,lo0=180,lo1=-180;const ext=(a,b)=>{if(a==null||b==null)return;la0=Math.min(la0,a);la1=Math.max(la1,a);lo0=Math.min(lo0,b);lo1=Math.max(lo1,b)};
  ix.forEach(k=>{ext(D.lat[k],D.lon[k]);ext(D.fy[k],D.fx[k])});
@@ -1085,14 +1086,25 @@ function rkHighlight(s){rkHi.clearLayers();const D=RKD,ix=[];for(let k=s.i0;k<=s
  if(best>=0&&bd<=1500){const pl=[P.lat[best],P.lon[best]],nl=[D.lat[bk],D.lon[bk]];nearMsg=RKT.nearTxt(RKT.ptype[P.t[best]]||'',Math.round(bd));
   L.polyline([nl,pl],{pane:'rkhi',color:'#2ee6d6',weight:2.5,dashArray:'6 5'}).bindTooltip(nearMsg,{sticky:true}).addTo(rkHi);
   L.circleMarker(pl,{pane:'rkhi',radius:9,color:'#ffffff',weight:3,fillColor:'#2ee6d6',fillOpacity:1}).bindTooltip(nearMsg,{permanent:true,direction:'top',offset:[0,-8]}).addTo(rkHi);ext(pl[0],pl[1])}
+ if(SURF||D.surf){(()=>{const Sx=SURF||[];let bf=0,bdk=-1,bdd=1e9;ix.forEach(k=>{if(D.surf&&D.surf[k]!=null&&D.surf[k]<bdd){bdd=D.surf[k];bf=D.sf[k];bdk=k}});
+  Sx.forEach(l=>{const p=l.c[l.c.length>>1];if(p[1]<la0-0.014||p[1]>la1+0.014||p[0]<lo0-0.017||p[0]>lo1+0.017)return;surfDraw(l,rkHi,l.id===bf)});
+  const L0=SURF&&SURF.byId[bf];if(L0&&bdd<=1500){const msg=RKT.surfNear(Math.round(bdd),Math.round(L0.freq*100));let pm=L0.c[0],dm=1e9;L0.c.forEach(p=>{const d=Math.hypot((p[0]-D.lon[bdk])*cl,p[1]-D.lat[bdk]);if(d<dm){dm=d;pm=p}});
+   L.polyline([[D.lat[bdk],D.lon[bdk]],[pm[1],pm[0]]],{pane:'rkhi',color:'#b6ff3d',weight:2.5,dashArray:'6 5'}).bindTooltip(msg,{sticky:true}).addTo(rkHi);ext(pm[1],pm[0]);s._surf=msg}else s._surf=''})()}
  /* dashed box around the stretch */
  const pad=0.0012,bb=[[la0-pad,lo0-pad/cl],[la1+pad,lo1+pad/cl]];
  L.rectangle(bb,{pane:'rkhi',color:'#ffffff',weight:2.5,dashArray:'9 7',fill:false,interactive:false}).addTo(rkHi);
  L.rectangle(bb,{pane:'rkhi',color:'#0b1433',weight:5,opacity:.35,fill:false,interactive:false}).addTo(rkHi);
  s._near=nearMsg;drawLegend();return bb}
-function rkOpen(s,fly){const bb=rkHighlight(s);if(!map.hasLayer(rkThreat))rkThreat.addTo(map);
+Object.assign(RKT,{surfRow:"أقرب خط تكسر موج ثابت",surfLay:"حواجز غاطسة وخطوط تكسر موج ثابتة (Sentinel-2)",surfNear:(d,f)=>`أقرب خط تكسر موج ثابت: ${d} م (يتكسر عليه الموج في ${f}% من الصور)`,surfDesc:"خط تكسر موج ثابت",surfLen:"الطول",surfOff:"البعد عن الشاطئ",surfFr:"تكرار تكسر الموج"});RKT.tip.surf="المسافة إلى أقرب خط تكسر موج ثابت مستخرج من Sentinel-2 (حاجز غاطس أو منخفض، أو شعاب طبيعية).";
+let SURF=null;const surfLayer=L.layerGroup();lc.addOverlay(surfLayer,RKT.surfLay);
+async function surfGet(){if(!SURF){try{SURF=await getJSON('data/s2/surf_lines.json?t='+Math.floor(Date.now()/36e5),30000)}catch(e){SURF=[]}SURF.byId={};SURF.forEach(l=>SURF.byId[l.id]=l)}return SURF}
+const surfPop=l=>`<b>${esc(RKT.surfDesc)}</b><table class="rkt">${rkRow('surf',RKT.surfLen,rkN(l.len)+' '+esc(RKT.m))}${rkRow('surf',RKT.surfOff,rkN(l.off)+' '+esc(RKT.m))}${rkRow('surf',RKT.surfFr,rkN(Math.round(l.freq*100)+'%'))}</table>`;
+function surfDraw(l,grp,hi){const ll=l.c.map(p=>[p[1],p[0]]);L.polyline(ll,{pane:'rkhi',color:'#0b1433',weight:hi?9:6,opacity:.8,interactive:false}).addTo(grp);
+ return L.polyline(ll,{pane:'rkhi',color:'#b6ff3d',weight:hi?5:3,opacity:1}).bindPopup(surfPop(l)).addTo(grp)}
+map.on('overlayadd',async e=>{if(e.layer!==surfLayer)return;await surfGet();surfLayer.clearLayers();if(!map.getPane('rkhi'))map.createPane('rkhi').style.zIndex=450;SURF.forEach(l=>surfDraw(l,surfLayer,false));drawLegend()});
+async function rkOpen(s,fly){await surfGet();const bb=rkHighlight(s);if(!map.hasLayer(rkThreat))rkThreat.addTo(map);
  if(fly)map.flyToBounds(bb,{maxZoom:17,padding:[50,50],duration:1});
- L.popup({autoPan:!fly}).setLatLng([s.lat,s.lon]).setContent(`<div style="width:300px;max-width:78vw">${rkStretchHtml(s)}<div class="why" style="font-size:12px;margin-top:4px">${esc(s._near)}</div></div>`).openOn(map)}
+ L.popup({autoPan:!fly}).setLatLng([s.lat,s.lon]).setContent(`<div style="width:300px;max-width:78vw">${rkStretchHtml(s)}<div class="why" style="font-size:12px;margin-top:4px">${esc(s._near)}${s._surf?'<br>'+esc(s._surf):''}</div></div>`).openOn(map)}
 
 function renderRk(){if(!RK)return;if(!map.getPane('rkhi'))map.createPane('rkhi').style.zIndex=450;rkState.clearLayers();rkThreat.clearLayers();const D=RKD;
  for(let i=0;i<D.n;i+=2){const S=D[RK.s2?'s2':'dea'];if(S.rate[i]==null)continue;L.circleMarker([D.lat[i],D.lon[i]],{bubblingMouseEvents:false,radius:3.5,weight:0,fillColor:RKS[RK.R.st[i]],fillOpacity:.9}).bindPopup(()=>`<div style="width:280px;max-width:78vw">${rkNodeHtml(rkNode(i))}</div>`).addTo(rkState)}
@@ -1111,7 +1123,8 @@ function drawLegend(){const thr=+$('#thr').value;let h='';
  if(map.hasLayer(rcWMS))h+=`<b>${S2.rcT}</b>`+S2.rcCls.map(([c,t])=>`<div><i style="background:${c}"></i>${t}</div>`).join('')+`<div style="color:#a7b1d6">${map.getZoom()>=10?S2.rcHi:DEAT.rcZoom}</div>`;
  if(map.hasLayer(shWMS))h+=`<b>${S2.shT}</b><div dir="ltr"><div style="height:9px;width:190px;border-radius:3px;background:linear-gradient(to right,${YC.join(',')})"></div><div style="display:flex;justify-content:space-between;width:190px"><span>2000</span><span>2025</span></div></div><div style="color:#a7b1d6;max-width:230px">${DEAT.src(DEA_DATE)}</div>`;
  if(map.hasLayer(dyLayer))h+=`<b>${DYT.layer}</b>`+[['#e8452c','≤ −1'],['#f39a3b','−1…−0.3'],['#e9ecf5','±0.3'],['#4fc1c6','0.3…1'],['#2f7de1','≥ 1']].map(([c,t])=>`<div><i style="background:${c}"></i><span dir="ltr">${t}</span> ${dyMode.startsWith('f')?DYT.mday:dyMode==='win'?DYT.mwin:DYT.myr}</div>`).join('');
- if(typeof rkHi!=='undefined'&&rkHi.getLayers().length)h+=`<b>${RKT.hiBox}</b><div><i style="border:2px dashed #fff;background:transparent;height:8px"></i>${RKT.hiBox}</div><div><i style="background:#ff8a3d;height:3px;border:0"></i>${RKT.hiFront}</div><div><i style="background:#f4d58d;opacity:.7;border:0;height:10px"></i>${RKT.hiBeach}</div><div><span style="color:#2ee6d6">●</span> ${RKT.hiProt}</div><div><span style="color:#2ee6d6;font-size:16px">◉</span> ${RKT.hiNear}</div>`;
+ if(typeof surfLayer!=='undefined'&&map.hasLayer(surfLayer)&&!(rkHi.getLayers().length))h+=`<b>${RKT.surfLay}</b><div><i style="background:#b6ff3d;height:3px;border:0"></i>${RKT.surfDesc}</div>`;
+ if(typeof rkHi!=='undefined'&&rkHi.getLayers().length)h+=`<b>${RKT.hiBox}</b><div><i style="border:2px dashed #fff;background:transparent;height:8px"></i>${RKT.hiBox}</div><div><i style="background:#ff8a3d;height:3px;border:0"></i>${RKT.hiFront}</div><div><i style="background:#f4d58d;opacity:.7;border:0;height:10px"></i>${RKT.hiBeach}</div><div><span style="color:#2ee6d6">●</span> ${RKT.hiProt}</div><div><span style="color:#2ee6d6;font-size:16px">◉</span> ${RKT.hiNear}</div><div><i style="background:#b6ff3d;height:3px;border:0"></i>${RKT.surfLay}</div>`;
  if(typeof s2Line!=='undefined'&&map.hasLayer(s2Line))h+=`<b>${RKT.s2Lay}</b><div><i style="background:#ff4fd8;height:3px;border:0"></i>Sentinel-2 · MNDWI = 0</div>`+(map.getZoom()<11?`<div style="color:#a7b1d6">${RKT.s2Zoom}</div>`:'');
  if(typeof rkThreat!=='undefined'&&map.hasLayer(rkThreat))h+=`<b>${RKT.layT}</b>`+[1,2,3,4].map(v=>`<div><i style="background:${RKC[v]}"></i>${RKT.cl[v]}</div>`).join('');
  if(typeof rkState!=='undefined'&&map.hasLayer(rkState))h+=`<b>${RKT.layS}</b>`+[1,2,3,4,0].map(v=>`<div><i style="background:${RKS[v]}"></i>${RKT.st[v]}</div>`).join('');

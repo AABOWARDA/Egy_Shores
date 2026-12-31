@@ -7,7 +7,7 @@ Per 100 m shoreline node (the same continuous sea-facing chains as scripts/dynam
   * buildings: Overture Maps buildings (Microsoft ML, Google Open Buildings, OSM, ...) within 250 m; beach width = distance
     from the shoreline to the nearest building on the landward side (minus half the building size)
   * protection: OpenStreetMap breakwaters, groynes, revetments, seawalls, dykes and sea-front retaining walls within 300 m
-Classes (only residential frontage, no protection mapped within 300 m, not a port; a stretch takes A if >=30% of its nodes are A,
+Classes (only residential frontage, no protection mapped within 300 m, no persistent surf line (submerged breakwater / reef) within 300 m, not a port; a stretch takes A if >=30% of its nodes are A,
 B if >=30% are A or B, else C; class 4 = a main road at the waterline (corniche, protection likely but unmapped):
   A urgent : beach <= 30 m and (real erosion or accelerating retreat)
   B high   : beach <= 50 m and (real erosion, accelerating, or retreating faster than 0.2 m/yr)
@@ -253,7 +253,13 @@ def analyze(root=".", s2=False):
         road = cKDTree(np.c_[E["rx"], E["ry"]]).query(NQ)[0]
     corniche = road <= 35  # a main road at the waterline: usually a seawall / promenade that OpenStreetMap does not map
     resid = (n250 >= 15) & (beachW <= 150)
-    unprot = (prot > 300) & (port > 300)
+    # persistent surf lines from Sentinel-2 (submerged / low-crested breakwaters and reefs), data/s2/surf.npz
+    surf = np.full(n, np.inf); sfid = np.zeros(n, int)
+    if os.path.exists(f"{root}/data/s2/surf.npz"):
+        Z = np.load(f"{root}/data/s2/surf.npz")
+        if len(Z["lon"]):
+            d, j = cKDTree(np.c_[dyn.xy(Z["lon"], Z["lat"])]).query(NQ); surf = d; sfid = Z["fid"][j]
+    unprot = (prot > 300) & (port > 300) & (surf > 300)
     narrow50, narrow30 = beachW <= 50, beachW <= 30
     cls = np.zeros(n, int)
     base = resid & unprot
@@ -313,7 +319,7 @@ def analyze(root=".", s2=False):
         shift = Dn[:, -1] - Dn[:, list(yrs).index(float(s2info["base"]))]
     mP = PT != 9 if len(PX) else np.zeros(0, bool)
     res["_nodes"] = dict(ch=NCH, s=NS, lon=nlon, lat=nlat, nb=NB, bw=beachW, fx=FP[:, 0] / dyn.KX + 25, fy=FP[:, 1] / dyn.KY + 31.2,
-                         cnt=cnt, own=own, prot=prot, pi=pidx, port=port, road=road,
+                         cnt=cnt, own=own, prot=prot, pi=pidx, port=port, road=road, surf=surf, sfid=sfid,
                          series=dict(rate=rate, p=pval, sd=sd, nsm=nsm, rec=rec, prec=prec, shift=shift),
                          P=dict(lon=PX[mP, 0] / dyn.KX + 25, lat=PX[mP, 1] / dyn.KY + 31.2, t=PT[mP]) if len(PX) else None)
     print(json.dumps(res["counts"]), "stretches", len(out), "A", sum(s["cls"] == 1 for s in out), "B", sum(s["cls"] == 2 for s in out), "C", sum(s["cls"] == 3 for s in out), "corniche", sum(s["cls"] == 4 for s in out))
@@ -341,7 +347,7 @@ def export_nodes(root="."):
                bw=col(a["bw"], 1), fx=col(a["fx"], 5), fy=col(a["fy"], 5),
                c100=col(a["cnt"][100]), c250=col(a["cnt"][250]), c500=col(a["cnt"][500]),
                o100=col(a["own"][100]), o250=col(a["own"][250]), o500=col(a["own"][500]),
-               prot=col(a["prot"], 0, 9999), pi=col(a["pi"]), port=col(a["port"], 0, 9999), road=col(a["road"], 0, 9999),
+               prot=col(a["prot"], 0, 9999), pi=col(a["pi"]), port=col(a["port"], 0, 9999), road=col(a["road"], 0, 9999), surf=col(a["surf"], 0, 9999), sf=col(a["sfid"]),
                dea=ser(a["series"]), prot_pts=dict(lon=col(a["P"]["lon"], 5), lat=col(a["P"]["lat"], 5), t=col(a["P"]["t"])))
     if b:
         out["s2"] = ser(b["_nodes"]["series"]); out["s2info"] = b["s2"]; out["period"]["s2"] = b["period"]
