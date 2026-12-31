@@ -226,20 +226,26 @@ def analyze(root=".", s2=False):
     BX = np.c_[E["bx"], E["by"]]; BA = E["barea"]; TB = cKDTree(BX)
     n100 = np.array([len(x) for x in TB.query_ball_point(NQ, 100)]); n250 = np.array([len(x) for x in TB.query_ball_point(NQ, 250)])
     nvec = np.c_[np.sin(np.radians(NB)), np.cos(np.radians(NB))]
-    beachW = np.full(n, np.nan)
+    beachW = np.full(n, np.nan); FP = np.full((n, 2), np.nan)
     for i, lst in enumerate(TB.query_ball_point(NQ, 400)):
         if not lst:
             continue
         v = BX[lst] - NQ[i]; land = (v @ nvec[i]) < 10
         if land.any():
-            d = np.hypot(v[land, 0], v[land, 1]) - 0.5 * np.sqrt(BA[lst][land])
-            beachW[i] = max(0.0, float(d.min()))
+            vv = v[land]; r = np.hypot(vv[:, 0], vv[:, 1]); d = r - 0.5 * np.sqrt(BA[lst][land]); k = int(np.argmin(d))
+            beachW[i] = max(0.0, float(d[k]))
+            FP[i] = NQ[i] + vv[k] * (beachW[i] / max(r[k], 1e-6))  # point on the building edge facing the sea
+    if s2 and s2info:
+        # beach width measured to the latest (Sentinel-2) shoreline: the shoreline moved seaward (+) or landward (-) since the base year
+        sh = Dn[:, -1] - Dn[:, list(yrs).index(float(s2info["base"]))]
+        ok = np.isfinite(sh) & np.isfinite(beachW)
+        beachW[ok] = np.maximum(0.0, beachW[ok] + sh[ok])
     PX = np.c_[E["px"], E["py"]]; PT = E["pt"]
-    prot = np.full(n, np.inf); port = np.full(n, np.inf); ptyp = np.zeros(n, int)
+    prot = np.full(n, np.inf); port = np.full(n, np.inf); ptyp = np.zeros(n, int); pidx = np.full(n, -1)
     if len(PX):
         m = PT != 9
         if m.any():
-            d, j = cKDTree(PX[m]).query(NQ); prot = d; ptyp = PT[m][j]
+            d, j = cKDTree(PX[m]).query(NQ); prot = d; ptyp = PT[m][j]; pidx = j
         if (~m).any():
             port = cKDTree(PX[~m]).query(NQ)[0]
     road = np.full(n, np.inf)
@@ -298,8 +304,49 @@ def analyze(root=".", s2=False):
                            buildings=int(len(BX)), protPoints=int((PT != 9).sum()) if len(PT) else 0),
                nodes=dict(f=["lon", "lat", "rate", "p", "sd", "nsm", "recent", "state", "n250", "beachW", "prot", "cls"], r=rows), stretches=out)
     json.dump(res, open(f"{root}/data/{'threat_s2' if s2 else 'threat'}.json", "w"), ensure_ascii=False, separators=(",", ":"))
+    # per-node arrays for data/threat_nodes.json (criteria recomputed in the browser)
+    dT, jT = cKDTree(NQ).query(BX)
+    own = {R: np.bincount(jT[dT <= R], minlength=n) for R in (100, 250, 500)}
+    cnt = {R: np.array([len(x) for x in TB.query_ball_point(NQ, R)]) for R in (100, 250, 500)}
+    shift = None
+    if s2 and s2info:
+        shift = Dn[:, -1] - Dn[:, list(yrs).index(float(s2info["base"]))]
+    mP = PT != 9 if len(PX) else np.zeros(0, bool)
+    res["_nodes"] = dict(ch=NCH, s=NS, lon=nlon, lat=nlat, nb=NB, bw=beachW, fx=FP[:, 0] / dyn.KX + 25, fy=FP[:, 1] / dyn.KY + 31.2,
+                         cnt=cnt, own=own, prot=prot, pi=pidx, port=port, road=road,
+                         series=dict(rate=rate, p=pval, sd=sd, nsm=nsm, rec=rec, prec=prec, shift=shift),
+                         P=dict(lon=PX[mP, 0] / dyn.KX + 25, lat=PX[mP, 1] / dyn.KY + 31.2, t=PT[mP]) if len(PX) else None)
     print(json.dumps(res["counts"]), "stretches", len(out), "A", sum(s["cls"] == 1 for s in out), "B", sum(s["cls"] == 2 for s in out), "C", sum(s["cls"] == 3 for s in out), "corniche", sum(s["cls"] == 4 for s in out))
     return res
+
+
+def export_nodes(root="."):
+    """data/threat_nodes.json: every shoreline node with exposure and both shoreline series, compact columns"""
+    a = analyze(root)["_nodes"]
+    b = analyze(root, s2=True) if os.path.exists(f"{root}/data/s2/s2_dist.npz") else None
+    def col(x, d=0, cap=None):
+        x = np.asarray(x, float)
+        if cap is not None:
+            x = np.minimum(x, cap)
+        return [None if not np.isfinite(v) else (int(round(v)) if d == 0 else round(float(v), d)) for v in x]
+    def ser(S):
+        o = dict(rate=col(S["rate"], 3), p=col(S["p"], 4), sd=col(S["sd"], 2), nsm=col(S["nsm"], 2), rec=col(S["rec"], 3), prec=col(S["prec"], 4))
+        if S.get("shift") is not None:
+            o["shift"] = col(S["shift"], 2)
+        return o
+    out = dict(updated=time.strftime("%Y-%m-%dT%H:%MZ", time.gmtime()),
+               note="per-node columns; distances in m; series dea = DE Africa 2000-2025, s2 = + Sentinel-2 (difference method)",
+               period=dict(dea=[2000, 2025]), n=len(a["ch"]),
+               ch=col(a["ch"]), s=col(a["s"]), lon=col(a["lon"], 5), lat=col(a["lat"], 5), nb=col(a["nb"]),
+               bw=col(a["bw"], 1), fx=col(a["fx"], 5), fy=col(a["fy"], 5),
+               c100=col(a["cnt"][100]), c250=col(a["cnt"][250]), c500=col(a["cnt"][500]),
+               o100=col(a["own"][100]), o250=col(a["own"][250]), o500=col(a["own"][500]),
+               prot=col(a["prot"], 0, 9999), pi=col(a["pi"]), port=col(a["port"], 0, 9999), road=col(a["road"], 0, 9999),
+               dea=ser(a["series"]), prot_pts=dict(lon=col(a["P"]["lon"], 5), lat=col(a["P"]["lat"], 5), t=col(a["P"]["t"])))
+    if b:
+        out["s2"] = ser(b["_nodes"]["series"]); out["s2info"] = b["s2"]; out["period"]["s2"] = b["period"]
+    json.dump(out, open(f"{root}/data/threat_nodes.json", "w"), separators=(",", ":"))
+    print("threat_nodes.json", round(os.path.getsize(f"{root}/data/threat_nodes.json") / 1e6, 2), "MB", flush=True)
 
 
 if __name__ == "__main__":
@@ -310,3 +357,5 @@ if __name__ == "__main__":
         analyze()
     if st in ("s2", "all") and os.path.exists("data/s2/s2_dist.npz"):
         analyze(s2=True)
+    if st in ("nodes", "all", "s2"):
+        export_nodes()

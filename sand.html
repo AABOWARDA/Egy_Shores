@@ -37,6 +37,14 @@ select{background:var(--navy2);border:1px solid var(--line);border-radius:8px;pa
 .rkt{width:100%;border-collapse:collapse;font-size:12.5px;margin:6px 0 2px}.rkt th,.rkt td{padding:3px 5px;border-bottom:1px solid rgba(127,127,127,.22);vertical-align:top}.rkt th{font-weight:400;text-align:start;opacity:.85;width:56%}.rkt td{text-align:start}.rkt tr:last-child th,.rkt tr:last-child td{border-bottom:0}
 .tip{border-bottom:1px dotted currentColor;cursor:help;outline:none}.tip:focus-visible{outline:2px solid #8fa3ff;outline-offset:1px}
 #tipbox{position:fixed;z-index:10000;display:none;max-width:300px;background:#0b1433;color:#eef1fb;border:1px solid #4a5a9a;border-radius:8px;padding:8px 10px;font-size:12.5px;line-height:1.65;box-shadow:0 6px 20px rgba(0,0,0,.45);pointer-events:none}
+.rkcrit{border:1px solid rgba(143,163,255,.35);border-radius:10px;padding:10px 12px;margin:8px 0 10px;background:rgba(143,163,255,.06)}
+.rkcrit h3{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:15px;margin:0 0 4px}
+.rkcrit .mini{font-size:12px;padding:3px 9px;border-radius:6px;border:1px solid #4a5a9a;background:transparent;color:inherit;cursor:pointer}
+.rkcrit .cr{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0;font-size:13px}
+.rkcrit input[type=number]{width:72px;padding:3px 5px;border-radius:6px;border:1px solid #4a5a9a;background:#0b1433;color:#eef1fb;font:inherit}
+.rkcrit select{padding:3px 5px;border-radius:6px;border:1px solid #4a5a9a;background:#0b1433;color:#eef1fb;font:inherit;max-width:100%}
+.rkcrit details summary{cursor:pointer;font-size:13px;margin-top:6px}
+.rkcrit .chg{color:#f39a3b}
 </style>
 </head>
 <body>
@@ -221,10 +229,28 @@ button.dmd.on{outline:2px solid var(--yel)}
   <section class="panel" id="p-rk">
     <h2 style="font-size:20px">المناطق السكنية المعرضة لخطر النحر <span style="font-size:13px;background:#f39a3b;color:#0b1433;border-radius:6px;padding:2px 8px">تجريبي</span></h2>
     <p class="note" id="rkUpd" style="margin-top:4px">جارٍ التحميل…</p>
-    <p class="note">نبحث عن مقاطع الساحل التي تجتمع فيها ثلاثة شروط: <b>مبانٍ سكنية قريبة</b> (15 مبنى أو أكثر خلال 250 م)، و<b>شاطئ ضيق أمامها</b> (50 م أو أقل حتى أول مبنى)، و<b>لا توجد حماية مسجلة</b> (حاجز أو لسان أو حائط بحري) خلال 300 م. ثم نرتبها حسب حالة الشاطئ: هل يتجاوز النحر التباين الطبيعي لموقع خط الشاطئ وهل هو دالّ إحصائيًا؟</p>
+    <div class="rkcrit" id="rkCrit">
+     <h3>محددات اختيار المقاطع <button type="button" class="mini" id="rkReset">استعادة الافتراضي</button></h3>
+     <p class="note" style="margin:0 0 4px">تظهر المقاطع التي تحقق كل المحددات التالية معًا. غيّر أي قيمة وتتحدث النتائج والخريطة فورًا.</p>
+     <div class="cr"><span class="tip" tabindex="0" data-tip="سلسلة خطوط الشاطئ المستخدمة في الحساب: خطوط DE Africa السنوية (Landsat) حتى 2025، أو مع إضافة خط 2026 المستخرج من Sentinel-2. مع Sentinel-2 يُقاس عرض الشاطئ أيضًا حتى خط 2026.">خط الشاطئ</span><select id="rkSrc"><option value="dea" selected>DE Africa ‏2000–2025</option><option value="s2">DE Africa ‏2000–2025 + Sentinel-2 ‏2026</option></select></div>
+     <div class="cr"><span class="tip" tabindex="0" data-tip="يُعد الساحل سكنيًا إذا كان عدد المباني خلال المسافة المختارة من خط الشاطئ يساوي هذا العدد أو أكثر. المباني من Overture Maps (Microsoft وGoogle وOpenStreetMap).">منطقة سكنية: عدد المباني ≥</span><input type="number" id="rk_nMin" min="1" max="500" step="1" dir="ltr"><span>خلال</span><select id="rk_R"><option value="100">100</option><option value="250" selected>250</option><option value="500">500</option></select><span>م</span></div>
+     <div class="cr"><span class="tip" tabindex="0" data-tip="أقصى عرض للشاطئ (من خط الشاطئ حتى أول مبنى) ليُصنف المقطع «عاجل»، بشرط وجود نحر مستمر أو متسارع.">عرض الشاطئ للفئة «عاجل» ≤</span><input type="number" id="rk_w1" min="5" max="300" step="5" dir="ltr"><span>م</span></div>
+     <div class="cr"><span class="tip" tabindex="0" data-tip="أقصى عرض للشاطئ ليدخل المقطع في فئتي «مرتفع» و«مراقبة».">عرض الشاطئ لباقي الفئات ≤</span><input type="number" id="rk_w2" min="5" max="300" step="5" dir="ltr"><span>م</span></div>
+     <div class="cr"><span class="tip" tabindex="0" data-tip="يُستبعد المقطع إذا وُجدت منشأة حماية مسجلة في OpenStreetMap (حاجز أمواج، لسان، تكسية، حائط بحري، جسر، حائط ساند) أقرب من هذه المسافة. اجعلها 0 لإلغاء هذا الشرط.">لا حماية مسجلة خلال</span><input type="number" id="rk_pd" min="0" max="3000" step="50" dir="ltr"><span>م</span></div>
+     <div class="cr"><span class="tip" tabindex="0" data-tip="يُستبعد المقطع إذا كان أقرب من هذه المسافة إلى ميناء أو مرسى. اجعلها 0 لإلغاء هذا الشرط.">لا ميناء خلال</span><input type="number" id="rk_qd" min="0" max="3000" step="50" dir="ltr"><span>م</span></div>
+     <div class="cr"><input type="checkbox" id="rk_corn"><span class="tip" tabindex="0" data-tip="المقاطع التي يمر أمامها طريق رئيسي قريب جدًا من خط الماء تُفصل في فئة «كورنيش»، لأنها غالبًا محمية بحائط بحري غير مسجل.">افصل الكورنيش: طريق رئيسي على بعد ≤</span><input type="number" id="rk_rd" min="5" max="200" step="5" dir="ltr"><span>م من خط الماء</span></div>
+     <details><summary>محددات النحر</summary>
+      <div class="cr"><span class="tip" tabindex="0" data-tip="أقصى معدل تغير خطي (سالب = تراجع) لتُعد النقطة في نحر مستمر.">نحر مستمر: LRR ≤</span><input type="number" id="rk_lrr" min="-5" max="0" step="0.1" dir="ltr"><span>م/سنة</span></div>
+      <div class="cr"><span class="tip" tabindex="0" data-tip="أقصى قيمة p لاختبار ميل الانحدار لتُعد النقطة في نحر مستمر.">الدلالة الإحصائية p <</span><input type="number" id="rk_ps" min="0.001" max="0.5" step="0.01" dir="ltr"></div>
+      <div class="cr"><span class="tip" tabindex="0" data-tip="يجب أن يتجاوز صافي التراجع (NSM) هذا المضاعف من التباين الطبيعي σ (بحد أدنى σ = 2.5 م).">صافي التراجع أكبر من</span><input type="number" id="rk_k" min="0" max="5" step="0.5" dir="ltr"><span>× σ</span></div>
+      <div class="cr"><span class="tip" tabindex="0" data-tip="يُعد النحر متسارعًا إذا كان معدل آخر 10 سنوات ≤ −0.5 م/سنة، وأسوأ من المعدل الطويل بهذه القيمة أو أكثر، وp < 0.1.">نحر متسارع: معدل آخر 10 سنوات أسوأ من المعدل الطويل بـ ≥</span><input type="number" id="rk_acc" min="0" max="5" step="0.5" dir="ltr"><span>م/سنة</span></div>
+      <div class="cr"><span class="tip" tabindex="0" data-tip="أقل طول للمقطع على امتداد الشاطئ (نقاط كل 100 م متتالية، مع السماح بفجوة نقطة واحدة).">أقل طول للمقطع</span><input type="number" id="rk_lmin" min="100" max="3000" step="100" dir="ltr"><span>م</span></div>
+     </details>
+     <p class="note" id="rkS2" style="display:none;margin-top:6px"></p>
+    </div>
     <div class="big" id="rkBig"></div>
-    <div class="key"><span><i style="background:#e8452c;border:0;height:10px"></i>عاجل: شاطئ ≤ 30 م ونحر مستمر أو متسارع</span><span><i style="background:#f39a3b;border:0;height:10px"></i>مرتفع: شاطئ ≤ 50 م ويتراجع</span><span><i style="background:#f7e463;border:0;height:10px"></i>مراقبة: شاطئ ≤ 50 م ومستقر</span><span><i style="background:#8fa3ff;border:0;height:10px"></i>كورنيش: طريق رئيسي على خط الماء، غالبًا محمي بحائط غير مسجل</span></div>
-    <div class="row"><label for="rkSrc"><span class="tip" tabindex="0" data-tip="اختيار سلسلة خطوط الشاطئ المستخدمة في الحساب: خطوط DE Africa السنوية (Landsat) حتى 2025 فقط، أو مع إضافة خط 2026 المستخرج من Sentinel-2 (الوسيط السنوي لمؤشر MNDWI، خط الصفر).">خط الشاطئ</span></label><select id="rkSrc"><option value="dea" selected>DE Africa ‏2000–2025</option><option value="s2">DE Africa ‏2000–2025 + Sentinel-2 ‏2026</option></select></div><p class="note" id="rkS2" style="display:none"></p>
+    <div class="key" id="rkKey"></div>
+    
     <div class="row"><label for="rkF">عرض</label><select id="rkF"><option value="2" selected>العاجل والمرتفع</option><option value="1">العاجل فقط</option><option value="3">العاجل والمرتفع والمراقبة</option><option value="all">الكل مع الكورنيش</option></select></div>
     <ul class="dml" id="rkList"><li>جارٍ التحميل…</li></ul>
     <h3 style="font-size:16px;margin-top:12px">النحر المستمر والتباين الطبيعي لخط الشاطئ</h3>
@@ -232,7 +258,7 @@ button.dmd.on{outline:2px solid var(--yel)}
     <p class="note">من طبقة «حالة الشاطئ» في قائمة الطبقات: <span style="color:#e8452c">●</span> نحر مستمر (صافي التراجع يتجاوز ضعف الانحراف المعياري للتباين الطبيعي، ودالّ إحصائيًا) · <span style="color:#b46cff">●</span> نحر متسارع (معدل 2015–2025 أعلى من معدل 2000–2025) · <span style="color:#c9b26a">●</span> تراجع ضمن التغير الطبيعي للشاطئ · <span style="color:#4fc1c6">●</span> تقدم نحو البحر · <span style="color:#e9ecf5">●</span> مستقر.</p>
     <details class="note"><summary>الطريقة والمصادر والحدود</summary>
       <p><b>خط الشاطئ:</b> مواقع خط الشاطئ السنوية من DE Africa (2000–2025) لكل 100 م. <b>معدل التغير الخطي (LRR)</b> بانحدار المربعات الصغرى مع قيمة p. <b>التباين الطبيعي (σ)</b> هو الانحراف المعياري المقدَّر بطريقة متينة لبواقي المواقع السنوية حول خط الاتجاه (σ = 1.4826 × الانحراف المطلق الوسيط MAD)، ويشمل التغير الموسمي وأثر العواصف وخطأ القياس. <b>النحر المستمر</b>: LRR ≤ −0.5 م/سنة، وp < 0.05، وصافي حركة خط الشاطئ (NSM) يتجاوز 2σ، وهو منطق قريب مما تتبعه نيو ساوث ويلز بأستراليا في فصل الاتجاه طويل المدى عن التغير قصير المدى. <b>التسارع</b>: معدل 2015–2025 أسوأ من معدل 25 سنة بمتر أو أكثر في السنة.</p>
-      <p><b>المباني:</b> بصمات المباني المستخرجة بالذكاء الاصطناعي من صور الأقمار (Microsoft Global ML Building Footprints) مع مباني OpenStreetMap. <b>عرض الشاطئ</b>: المسافة من خط الشاطئ إلى أقرب مبنى في جهة اليابسة.</p>
+      <p><b>المباني:</b> مباني Overture Maps، وهي تجمع بصمات Microsoft وGoogle المستخرجة بالذكاء الاصطناعي من صور الأقمار مع مباني OpenStreetMap. <b>عرض الشاطئ</b>: المسافة من خط الشاطئ إلى أقرب مبنى في جهة اليابسة.</p>
       <p><b>الحماية:</b> من OpenStreetMap: حواجز الأمواج والألسنة والتكسيات والحوائط البحرية والجسور والحوائط الساندة على الشاطئ. <b>تنبيه:</b> تسجيل الحمايات في OpenStreetMap في مصر غير مكتمل، فبعض المقاطع المصنفة «بلا حماية» قد تكون محمية فعلًا؛ راجع الصورة عالية الدقة قبل أي قرار. ونتطلع لإضافة سجل الحمايات الرسمي من الهيئة المصرية لحماية الشواطئ.</p>
       <p><b>ليس سجلًا للأضرار:</b> هذا فرز أولي لتحديد أولويات الزيارة الميدانية، وليس حكمًا نهائيًا على أي موقع.</p>
     </details>
@@ -556,7 +582,7 @@ const RKT={layT:'المناطق السكنية المهددة (تجريبي)',la
 upd:(d,c)=>`آخر تحديث ${d} · ${c.nodes.toLocaleString('en')} نقطة كل 100 م · ${c.buildings.toLocaleString('en')} مبنى قرب الساحل`,
 cl:{1:'عاجل',2:'مرتفع',3:'مراقبة',4:'كورنيش: تحقق من وجود حائط'},st:{1:'نحر مستمر',2:'نحر متسارع',3:'تراجع ضمن التغير الطبيعي للشاطئ',4:'تقدم نحو البحر',0:'مستقر'},
 rate:'معدل التغير الخطي LRR ‏2000–2025',recent:'LRR ‏2015–2025',nsm:'صافي حركة خط الشاطئ NSM',sd:'التباين الطبيعي σ',bld:'مبانٍ خلال 250 م',beach:'عرض الشاطئ حتى أول مبنى',prot:'أقرب حماية مسجلة',none:'لا توجد خلال 3 كم',
-nat:c=>`من ${c.nodes.toLocaleString('en')} نقطة: <b>${c.real}</b> نقطة نحرها مستمر ويتجاوز 2σ، و<b>${c.accel}</b> نقطة معدل نحرها متسارع في 2015–2025، و<b>${c.within}</b> نقطة تراجعها يقع ضمن التغير الطبيعي للشاطئ، فلا تُصنف بؤرة خطر.`,
+nat:c=>`من ${c.nodes.toLocaleString('en')} نقطة: <b>${c.real}</b> نقطة نحرها مستمر ويتجاوز ${RK.o.k}σ، و<b>${c.accel}</b> نقطة معدل نحرها متسارع في 2015–2025، و<b>${c.within}</b> نقطة تراجعها يقع ضمن التغير الطبيعي للشاطئ، فلا تُصنف بؤرة خطر.`,
 sLine:s=>`${(s.length_m/1000).toFixed(1)} كم · ${s.buildings} مبنى · عرض الشاطئ ${s.beachMin??'–'}–${s.beachMed??'–'} م (الأدنى–الوسيط)`,
 sLine2:s=>`LRR ‏${rkF(s.rate)} م/سنة، و${rkF(s.recent)} في 2015–2025 · NSM ‏${rkF(s.nsm)} م مقابل σ = ${s.sd??'–'} م · نحر مستمر في ${Math.round(s.real*100)}% من المقطع${s.accel>0?`، تسارع في ${Math.round(s.accel*100)}%`:''}`};
 const DYT_HLS=k=>`فرق حركة الرمال المتوقع يسبب تراجعًا حتى ${Math.abs(k).toFixed(1)} م في اليوم`;
@@ -934,11 +960,6 @@ $('#cmpSw').addEventListener('input',e=>{CMP.x=+e.target.value;cmpClip()});
 /* ---------- experimental: real erosion vs natural fluctuation, threatened residential stretches ---------- */
 let RK=null;const rkState=L.layerGroup(),rkThreat=L.layerGroup();lc.addOverlay(rkThreat,RKT.layT);lc.addOverlay(rkState,RKT.layS);
 const RKC={1:'#e8452c',2:'#f39a3b',3:'#f7e463',4:'#8fa3ff'},RKS={1:'#e8452c',2:'#b46cff',3:'#c9b26a',4:'#4fc1c6',0:'#e9ecf5'};
-async function loadRk(){try{const j=await getJSON(($('#rkSrc').value==='s2'?'data/threat_s2.json':'data/threat.json')+'?t='+Math.floor(Date.now()/36e5),30000);RK=j;const n2=$('#rkS2');if(j.s2){n2.style.display='';n2.textContent=RKT.s2Note(j.s2)}else n2.style.display='none';const f=j.nodes.f;RK.N=j.nodes.r.map(r=>{const o={};f.forEach((k,i)=>o[k]=r[i]);return o});
- for(const s of RK.stretches)s.place=null;const c=j.counts,st=j.stretches;
- $('#rkUpd').textContent=RKT.upd(j.updated.slice(0,10),c);
- $('#rkBig').innerHTML=[1,2,3,4].map(k=>{const a=st.filter(s=>s.cls===k);return`<div data-tip="${esc(RKT.tip['c'+k])}" style="cursor:help"><b style="color:${RKC[k]}">${a.length}</b><span>${esc(RKT.cl[k])} · ${(a.reduce((x,s)=>x+s.length_m,0)/1000).toFixed(1)} ${esc(RKT.km)}</span></div>`}).join('');
- $('#rkNat').innerHTML=rkY(RKT.nat(c));document.querySelectorAll('#p-rk .key span').forEach((e,i)=>{e.dataset.tip=RKT.tip['c'+(i+1)];e.style.cursor='help'});if(!$('#rkHint')){const p=document.createElement('p');p.id='rkHint';p.className='note';p.textContent=RKT.hint;$('#rkList').before(p)}renderRk()}catch(e){console.warn(e);$('#rkList').innerHTML=`<li>${esc(RKT.noData)}</li>`}}
 Object.assign(RKT,{s2Lay:"خط الشاطئ 2026 (Sentinel-2)",s2Zoom:"كبّر الخريطة (مستوى 11 أو أكثر) لعرض خط 2026.",s2Note:o=>`أُضيفت سنة ${o.years.join('، ')} من صور Sentinel-2 (قياس عند ${o.measured.toLocaleString('en')} نقطة). خط Sentinel-2 لسنة ${o.base} يقع في المتوسط (الوسيط) على بعد ${o.offsetMedian} م ناحية البحر من خط DE Africa لنفس السنة، بتشتت ±${o.offsetSpread} م، بسبب اختلاف دقة المستشعر (Landsat ‏30 م مقابل Sentinel-2 ‏10 م) وتصحيح المد. لذلك أُضيفت ${o.years.join('، ')} بطريقة الفرق: تغير خط Sentinel-2 بين ${o.base} و${o.years[o.years.length-1]} يُضاف إلى موقع DE Africa لسنة ${o.base}، فيُلغى الفرق الثابت بين المصدرين.`});
 const s2Line=L.layerGroup(),s2Got={};lc.addOverlay(s2Line,RKT.s2Lay);let s2Key='';
 async function s2Draw(){if(!map.hasLayer(s2Line)){s2Key='';return}if(map.getZoom()<11){s2Line.clearLayers();s2Key='';return}const b=map.getBounds(),i0=Math.max(0,Math.floor((b.getWest()-25)/.25)),i1=Math.min(40,Math.floor((b.getEast()-25)/.25)),k=i0+'_'+i1;if(k===s2Key)return;s2Key=k;
@@ -946,7 +967,6 @@ async function s2Draw(){if(!map.hasLayer(s2Line)){s2Key='';return}if(map.getZoom
  s2Line.clearLayers();for(const i of ids)for(const l of s2Got[i]||[])L.polyline(l.map(p=>[p[1],p[0]]),{color:'#0b1433',weight:5,opacity:.7,interactive:false}).addTo(s2Line);
  for(const i of ids)for(const l of s2Got[i]||[])L.polyline(l.map(p=>[p[1],p[0]]),{color:'#ff4fd8',weight:2.5,opacity:1}).bindTooltip(RKT.s2Lay,{sticky:true}).addTo(s2Line)}
 map.on('moveend overlayadd',()=>s2Draw());map.on('overlayremove',e=>{if(e.layer===s2Line)s2Key=''});
-$('#rkSrc').addEventListener('change',()=>{map.closePopup();loadRk()});
 const rkF=v=>v==null?'–':(v>0?'+':'')+(+v).toFixed(1);
 Object.assign(RKT,{"cls": "التصنيف", "len": "طول المقطع", "bldS": "المباني خلال 250 م", "beachS": "عرض الشاطئ (الأدنى / الوسيط)", "real": "نسبة النحر المستمر", "acc": "نسبة النحر المتسارع", "state": "حالة خط الشاطئ", "p": "الدلالة الإحصائية (p)", "lrr": "معدل التغير الخطي LRR ‏2000–2025", "rec": "LRR ‏2015–2025", "nsm": "صافي حركة خط الشاطئ NSM", "sd": "التباين الطبيعي σ", "prot": "أقرب حماية مسجلة", "noisy": "تنبيه: تشتت مواقع خط الشاطئ هنا مرتفع (σ > 25 م)، وغالبًا السبب مصب أو ميناء أو رمال مشبعة بالماء، فدرجة الثقة في النتيجة أقل.", "hint": "مرّر المؤشر على اسم أي بند (أو المسه على الهاتف) لعرض تعريفه.", "tip": {"cls": "عاجل: شاطئ ≤ 30 م أمام مبانٍ سكنية بلا حماية مسجلة، مع نحر مستمر أو متسارع. مرتفع: شاطئ ≤ 50 م مع تراجع (مستمر أو متسارع أو LRR ≤ −0.2 م/سنة). مراقبة: شاطئ ≤ 50 م دون نحر مستمر. كورنيش: طريق رئيسي على بعد ≤ 35 م من خط الماء، ويُرجّح وجود حائط بحري غير مسجل. يأخذ المقطع الفئة إذا حققتها 30% على الأقل من نقاطه.", "len": "طول المقطع على امتداد خط الشاطئ، من نقاط متتالية كل 100 م تحقق شروط التصنيف، ويُسمح بفجوة نقطة واحدة. الحد الأدنى 200 م.", "bld": "عدد المباني (بمراكزها) خلال 250 م من خط الشاطئ، من Overture Maps الذي يجمع مباني Microsoft وGoogle وOpenStreetMap. يُعد الساحل سكنيًا إذا كان العدد 15 مبنى أو أكثر.", "beach": "المسافة الأفقية من خط الشاطئ (DE Africa لسنة 2025) إلى أقرب مبنى ناحية اليابسة، مطروحًا منها نصف بُعد المبنى. الأدنى = أضيق نقطة في المقطع، والوسيط = القيمة الوسطى لنقاطه.", "lrr": "معدل التغير الخطي (Linear Regression Rate): ميل خط انحدار المربعات الصغرى لمواقع خط الشاطئ السنوية 2000–2025. السالب = تراجع نحو اليابسة (نحر)، والموجب = تقدم نحو البحر (إطماء). القيمة المعروضة للمقطع هي الوسيط.", "p": "قيمة p لاختبار ميل الانحدار. أقل من 0.05 تعني أن الاتجاه دالّ إحصائيًا ولا يُفسَّر بالتباين العشوائي بين السنوات.", "rec": "معدل التغير الخطي لآخر 10 سنوات (2015–2025)، للمقارنة بالمعدل طويل المدى والكشف عن تسارع النحر.", "nsm": "صافي حركة خط الشاطئ (Net Shoreline Movement): المسافة بين موقع خط الشاطئ في أقدم سنة وأحدث سنة. السالب = تراجع.", "sd": "التباين الطبيعي (σ): الانحراف المعياري المتين لبواقي المواقع السنوية حول خط الاتجاه (σ = 1.4826 × الانحراف المطلق الوسيط MAD). يمثل التغير الموسمي وأثر العواصف وخطأ القياس. يُعد التراجع نحرًا مستمرًا إذا تجاوز 2σ (بحد أدنى σ = 2.5 م).", "real": "نسبة نقاط المقطع التي فيها نحر مستمر، أي تراجع منتظم لخط الشاطئ على مدى 2000–2025 أكبر من تغيره الطبيعي (الموسمي وأثر العواصف) وثابت إحصائيًا. الشروط: LRR ≤ −0.5 م/سنة، وp < 0.05، وصافي التراجع > 2σ.", "acc": "نسبة نقاط المقطع التي يتسارع فيها النحر: LRR ‏2015–2025 ≤ −0.5 م/سنة، وأسوأ من LRR ‏2000–2025 بـ 1 م/سنة على الأقل، وp < 0.1.", "prot": "أقرب منشأة حماية مسجلة في OpenStreetMap (حاجز أمواج، لسان، تكسية، حائط بحري) أو ميناء. شرط التصنيف: لا حماية خلال 300 م. سجل الحمايات في OSM غير مكتمل، فراجع الصورة عالية الدقة.", "state": "حالة خط الشاطئ عند النقطة: نحر مستمر، أو نحر متسارع، أو تراجع يقع ضمن التغير الطبيعي للشاطئ، أو تقدم نحو البحر (LRR ≥ +0.5 م/سنة)، أو مستقر.", "c1": "شاطئ ≤ 30 م أمام مبانٍ سكنية بلا حماية مسجلة خلال 300 م، مع نحر مستمر أو متسارع.", "c2": "شاطئ ≤ 50 م أمام مبانٍ سكنية بلا حماية مسجلة، مع تراجع (مستمر أو متسارع أو LRR ≤ −0.2 م/سنة).", "c3": "شاطئ ≤ 50 م أمام مبانٍ سكنية بلا حماية مسجلة، دون نحر مستمر حاليًا.", "c4": "طريق رئيسي على بعد ≤ 35 م من خط الماء: غالبًا كورنيش محمي بحائط بحري غير مسجل في OpenStreetMap، ويحتاج تحققًا ميدانيًا أو من الصور."}});
 const rkY=t=>{const e=RK&&RK.period?RK.period[1]:2025;return e===2025?t:String(t).replace(/2000–2025/g,"2000–"+e).replace(/2015–2025/g,"2015–"+e)};
@@ -976,16 +996,111 @@ document.addEventListener('mouseover',e=>{const el=e.target.closest&&e.target.cl
 document.addEventListener('focusin',e=>{const el=e.target.closest&&e.target.closest('[data-tip]');if(el)tipShow(el)});
 document.addEventListener('click',e=>{const el=e.target.closest&&e.target.closest('[data-tip]');if(el){e.stopPropagation();tipShow(el)}else if(tipEl)tipHide()},true);
 document.addEventListener('scroll',tipHide,true);map.on('movestart zoomstart',tipHide);
-function renderRk(){if(!RK)return;rkState.clearLayers();rkThreat.clearLayers();
- for(const n of RK.N){if(n.rate==null)continue;L.circleMarker([n.lat,n.lon],{bubblingMouseEvents:false,radius:3.5,weight:0,fillColor:RKS[n.state],fillOpacity:.9}).bindPopup(()=>`<div style="width:280px;max-width:78vw">${rkNodeHtml(n)}</div>`).addTo(rkState)}
+/* risk classification in the browser — same rules as scripts/threat.py */
+const RKDEF={src:'dea',R:250,nMin:15,w1:30,w2:50,pd:300,qd:300,corn:true,rd:35,lrr:-0.5,ps:0.05,k:2,acc:1,lmin:200};
+function rkCalc(D,o){const n=D.n,S=D[o.src==='s2'&&D.s2?'s2':'dea'],cR=D['c'+o.R],oR=D['o'+o.R];
+ const nn=v=>v==null?NaN:v,med=a=>{const b=a.filter(Number.isFinite).sort((x,y)=>x-y);if(!b.length)return null;const m=b.length>>1;return b.length%2?b[m]:(b[m-1]+b[m])/2};
+ const real=new Uint8Array(n),acc=new Uint8Array(n),st=new Uint8Array(n),cls=new Uint8Array(n),bw=new Float64Array(n);
+ for(let i=0;i<n;i++){const r=nn(S.rate[i]),p=nn(S.p[i]),sd=nn(S.sd[i]),ns=nn(S.nsm[i]),rc=nn(S.rec[i]),pr=nn(S.prec[i]);
+  const tol=o.k*Math.max(Number.isFinite(sd)?sd:NaN,2.5);
+  real[i]=r<=o.lrr&&p<o.ps&&ns<0&&Math.abs(ns)>tol?1:0;acc[i]=rc<=-0.5&&rc-r<=-o.acc&&pr<0.1?1:0;
+  const within=r<0&&!real[i]&&Math.abs(ns)<=tol;st[i]=real[i]?1:acc[i]?2:within?3:r>=0.5?4:0;
+  let w=nn(D.bw[i]);if(S.shift&&Number.isFinite(w)&&S.shift[i]!=null)w=Math.max(0,w+S.shift[i]);bw[i]=w;
+  const base=cR[i]>=o.nMin&&w<=150&&nn(D.prot[i])>o.pd&&nn(D.port[i])>o.qd;let c=0;
+  if(base&&w<=o.w2){c=3;if(real[i]||acc[i]||r<=-0.2)c=2;if(w<=o.w1&&(real[i]||acc[i]))c=1;if(o.corn&&nn(D.road[i])<=o.rd)c=4}
+  cls[i]=c}
+ const out=[];let i=0;
+ while(i<n){if(!cls[i]){i++;continue}let j=i;const ch=D.ch[i];
+  while(j+1<n&&D.ch[j+1]===ch&&(cls[j+1]||(j+2<n&&D.ch[j+2]===ch&&cls[j+2])))j++;
+  const L=D.s[j]-D.s[i]+100;
+  if(L>=o.lmin){const ix=[];for(let k=i;k<=j;k++)ix.push(k);const sh=ks=>ix.filter(k=>ks.includes(cls[k])).length/ix.length;
+   let c=sh([4])>=.5?4:sh([1])>=.3?1:sh([1,2])>=.3?2:3;const f=a=>{const m=med(a);return m==null?null:Math.round(m*100)/100};
+   const bws=ix.map(k=>bw[k]).filter(Number.isFinite);const s={cls:c,i0:i,i1:j,lon:+(ix.reduce((a,k)=>a+D.lon[k],0)/ix.length).toFixed(5),lat:+(ix.reduce((a,k)=>a+D.lat[k],0)/ix.length).toFixed(5),length_m:L,
+    buildings:ix.reduce((a,k)=>a+oR[k],0),beachMin:bws.length?Math.round(Math.min(...bws)):null,beachMed:bws.length?Math.round(med(bws)):null,
+    rate:f(ix.map(k=>nn(S.rate[k]))),recent:f(ix.map(k=>nn(S.rec[k]))),sd:(m=>m==null?null:Math.round(m*10)/10)(med(ix.map(k=>nn(S.sd[k])))),nsm:f(ix.map(k=>nn(S.nsm[k]))),
+    real:Math.round(ix.reduce((a,k)=>a+real[k],0)/ix.length*100)/100,accel:Math.round(ix.reduce((a,k)=>a+acc[k],0)/ix.length*100)/100,
+    protNear:Math.min(...ix.map(k=>nn(D.prot[k])).filter(Number.isFinite))};
+   if(!Number.isFinite(s.protNear))s.protNear=null;
+   if(s.cls===1&&!(s.real>=.5||(s.accel>=.5&&(s.rate||0)<0)))s.cls=2;
+   if(s.cls===2&&(s.rate||0)>=0&&s.real<.3&&s.accel<.3)s.cls=3;
+   s.noisy=(s.sd||0)>25;if(s.noisy&&s.real<.5&&(s.cls===1||s.cls===2))s.cls++;
+   out.push(s)}
+  i=j+1}
+ out.sort((a,b)=>a.cls-b.cls||b.buildings-a.buildings);
+ return{stretches:out,cls,st,real,acc,bw}}
+Object.assign(RKT,{hiBox:"المقطع المحدد",hiFront:"خط بداية المباني",hiBeach:"الشاطئ أمام المباني",hiProt:"حمايات مسجلة (OpenStreetMap)",hiNear:"أقرب حماية",hiNone:"لا توجد حماية مسجلة خلال 1.5 كم من هذا المقطع.",
+ ptype:{"1": "حاجز أمواج", "2": "لسان", "3": "تكسية", "4": "حائط بحري", "5": "جسر ترابي", "6": "حائط ساند"},nearTxt:(t,d)=>`أقرب حماية: ${t} على بعد ${d} م`,dyn:o=>({bldS:`المباني خلال ${o.R} م`,
+  key:[`عاجل: شاطئ ≤ ${o.w1} م ونحر مستمر أو متسارع`,`مرتفع: شاطئ ≤ ${o.w2} م ويتراجع`,`مراقبة: شاطئ ≤ ${o.w2} م ومستقر`,`كورنيش: طريق رئيسي على بعد ≤ ${o.rd} م من خط الماء، غالبًا محمي بحائط غير مسجل`],
+  tip:{c1:`شاطئ ≤ ${o.w1} م أمام ${o.nMin} مبنى أو أكثر خلال ${o.R} م، بلا حماية مسجلة خلال ${o.pd} م ولا ميناء خلال ${o.qd} م، مع نحر مستمر أو متسارع.`,
+   c2:`شاطئ ≤ ${o.w2} م أمام مبانٍ سكنية بلا حماية مسجلة، مع تراجع (مستمر أو متسارع أو LRR ≤ −0.2 م/سنة).`,
+   c3:`شاطئ ≤ ${o.w2} م أمام مبانٍ سكنية بلا حماية مسجلة، دون نحر مستمر حاليًا.`,
+   c4:`طريق رئيسي على بعد ≤ ${o.rd} م من خط الماء: غالبًا كورنيش محمي بحائط بحري غير مسجل في OpenStreetMap، ويحتاج تحققًا ميدانيًا أو من الصور.`,
+   cls:`عاجل: شاطئ ≤ ${o.w1} م أمام مبانٍ سكنية بلا حماية مسجلة، مع نحر مستمر أو متسارع. مرتفع: شاطئ ≤ ${o.w2} م مع تراجع. مراقبة: شاطئ ≤ ${o.w2} م دون نحر مستمر.${o.corn?` كورنيش: طريق رئيسي على بعد ≤ ${o.rd} م من خط الماء.`:''} يأخذ المقطع الفئة إذا حققتها 30% على الأقل من نقاطه.`,
+   len:`طول المقطع على امتداد خط الشاطئ، من نقاط متتالية كل 100 م تحقق شروط التصنيف، ويُسمح بفجوة نقطة واحدة. الحد الأدنى ${o.lmin} م.`,
+   bld:`عدد المباني خلال ${o.R} م من خط الشاطئ، من Overture Maps (Microsoft وGoogle وOpenStreetMap). يُعد الساحل سكنيًا إذا كان العدد ${o.nMin} مبنى أو أكثر. للمقطع: مجموع المباني الأقرب إلى نقاطه.`,
+   real:`نسبة نقاط المقطع التي فيها نحر مستمر، أي تراجع منتظم لخط الشاطئ أكبر من تغيره الطبيعي وثابت إحصائيًا. الشروط: LRR ≤ ${o.lrr} م/سنة، وp < ${o.ps}، وصافي التراجع > ${o.k}σ.`,
+   acc:`نسبة نقاط المقطع التي يتسارع فيها النحر: معدل 2015–2025 ≤ −0.5 م/سنة، وأسوأ من معدل 2000–2025 بـ ${o.acc} م/سنة على الأقل، وp < 0.1.`,
+   prot:`أقرب منشأة حماية مسجلة في OpenStreetMap (حاجز أمواج، لسان، تكسية، حائط بحري). شرط الاختيار: لا حماية خلال ${o.pd} م. سجل الحمايات في OSM غير مكتمل، فراجع الصورة عالية الدقة.`,
+   sd:`التباين الطبيعي (σ): الانحراف المعياري المتين لبواقي المواقع السنوية حول خط الاتجاه (σ = 1.4826 × MAD). يمثل التغير الموسمي وأثر العواصف وخطأ القياس. يُعد التراجع نحرًا مستمرًا إذا تجاوز ${o.k}σ (بحد أدنى σ = 2.5 م).`,
+   beach:`المسافة الأفقية من خط الشاطئ (${o.src==='s2'?'خط 2026 من Sentinel-2':'DE Africa لسنة 2025'}) إلى أقرب مبنى ناحية اليابسة، مطروحًا منها نصف بُعد المبنى. الأدنى = أضيق نقطة في المقطع، والوسيط = القيمة الوسطى لنقاطه.`}}),upd2:(d,n)=>`بيانات ${d} · ${n.toLocaleString('en')} نقطة كل 100 م على الساحل`});
+let RKD=null;const rkHi=L.layerGroup().addTo(map);map.createPane('rkhi').style.zIndex=450;
+const RKF=['nMin','R','w1','w2','pd','qd','corn','rd','lrr','ps','k','acc','lmin'];
+function rkRead(){const o={...RKDEF,src:$('#rkSrc').value};for(const k of RKF){const e=$('#rk_'+k);if(!e)continue;if(e.type==='checkbox')o[k]=e.checked;else{const v=parseFloat(e.value);o[k]=Number.isFinite(v)?v:RKDEF[k]}}return o}
+function rkWrite(o){$('#rkSrc').value=o.src;for(const k of RKF){const e=$('#rk_'+k);if(!e)continue;if(e.type==='checkbox')e.checked=!!o[k];else e.value=o[k]}}
+function rkMarkChanged(o){for(const k of RKF){const e=$('#rk_'+k);if(e)e.closest('.cr').classList.toggle('chg',o[k]!==RKDEF[k])}}
+async function loadRk(){try{if(!RKD)RKD=await getJSON('data/threat_nodes.json?t='+Math.floor(Date.now()/36e5),60000);
+ let o=RKDEF;try{const sv=JSON.parse(localStorage.getItem('rkCrit')||'null');if(sv)o={...RKDEF,...sv}}catch(e){}rkWrite(o);rkRun()}
+ catch(e){console.warn(e);$('#rkList').innerHTML=`<li>${esc(RKT.noData)}</li>`}}
+function rkRun(){if(!RKD)return;const o=rkRead();try{localStorage.setItem('rkCrit',JSON.stringify(o))}catch(e){}rkMarkChanged(o);
+ const s2=o.src==='s2'&&RKD.s2,r=rkCalc(RKD,o);rkHi.clearLayers();map.closePopup();
+ RK={o,R:r,period:RKD.period[s2?'s2':'dea'],s2:s2?RKD.s2info:null,stretches:r.stretches};
+ const n2=$('#rkS2');if(RK.s2){n2.style.display='';n2.textContent=RKT.s2Note(RK.s2)}else n2.style.display='none';
+ const dy=RKT.dyn(o);RKT.bldS=dy.bldS;Object.assign(RKT.tip,dy.tip);
+ $('#rkKey').innerHTML=dy.key.map((t,i)=>i===3&&!o.corn?'':`<span data-tip="${esc(dy.tip['c'+(i+1)])}" style="cursor:help"><i style="background:${RKC[i+1]};border:0;height:10px"></i>${esc(t)}</span>`).join('');
+ let real=0,acc=0,within=0;for(let i=0;i<RKD.n;i++){real+=r.real[i];acc+=r.acc[i];within+=r.st[i]===3}
+ const c={nodes:RKD.n,real,accel:acc,within},st=r.stretches;
+ $('#rkUpd').textContent=RKT.upd2(RKD.updated.slice(0,10),RKD.n);
+ $('#rkBig').innerHTML=[1,2,3,4].filter(k=>k<4||o.corn).map(k=>{const a=st.filter(s=>s.cls===k);return`<div data-tip="${esc(RKT.tip['c'+k])}" style="cursor:help"><b style="color:${RKC[k]}">${a.length}</b><span>${esc(RKT.cl[k])} · ${(a.reduce((x,s)=>x+s.length_m,0)/1000).toFixed(1)} ${esc(RKT.km)}</span></div>`}).join('');
+ $('#rkNat').innerHTML=rkY(RKT.nat(c));if(!$('#rkHint')){const p=document.createElement('p');p.id='rkHint';p.className='note';p.textContent=RKT.hint;$('#rkList').before(p)}renderRk()}
+let rkT=0;const rkLater=()=>{clearTimeout(rkT);rkT=setTimeout(rkRun,350)};
+$('#rkCrit').addEventListener('input',e=>{if(e.target.matches('input,select'))rkLater()});$('#rkCrit').addEventListener('change',e=>{if(e.target.matches('input,select'))rkLater()});
+$('#rkReset').addEventListener('click',()=>{rkWrite(RKDEF);rkRun()});
+function rkNode(i){const D=RKD,S=D[RK.s2?'s2':'dea'];return{lat:D.lat[i],lon:D.lon[i],rate:S.rate[i],p:S.p[i],recent:S.rec[i],nsm:S.nsm[i]==null?null:Math.round(S.nsm[i]*10)/10,sd:S.sd[i]==null?null:Math.round(S.sd[i]*10)/10,
+ state:RK.R.st[i],n250:D['c'+RK.o.R][i],beachW:Number.isFinite(RK.R.bw[i])?Math.round(RK.R.bw[i]):null,prot:D.prot[i]}}
+function rkHighlight(s){rkHi.clearLayers();const D=RKD,ix=[];for(let k=s.i0;k<=s.i1;k++)ix.push(k);
+ let la0=90,la1=-90,lo0=180,lo1=-180;const ext=(a,b)=>{if(a==null||b==null)return;la0=Math.min(la0,a);la1=Math.max(la1,a);lo0=Math.min(lo0,b);lo1=Math.max(lo1,b)};
+ ix.forEach(k=>{ext(D.lat[k],D.lon[k]);ext(D.fy[k],D.fx[k])});
+ /* beach between the shoreline and the building front, and the building front line (broken where no building) */
+ let run=[];const flush=()=>{if(run.length>1){const sh=run.map(k=>[D.lat[k],D.lon[k]]),fr=run.map(k=>[D.fy[k],D.fx[k]]);
+   L.polygon(sh.concat(fr.slice().reverse()),{pane:'rkhi',color:'#f4d58d',weight:0,fillColor:'#f4d58d',fillOpacity:.35,interactive:false}).addTo(rkHi);
+   L.polyline(fr,{pane:'rkhi',color:'#0b1433',weight:6,opacity:.8,interactive:false}).addTo(rkHi);
+   L.polyline(fr,{pane:'rkhi',color:'#ff8a3d',weight:3.5}).bindTooltip(RKT.hiFront,{sticky:true}).addTo(rkHi)}run=[]};
+ ix.forEach(k=>{if(D.fx[k]!=null&&D.fy[k]!=null)run.push(k);else flush()});flush();
+ /* mapped protection within 1.5 km, and the nearest one */
+ const cl=Math.cos(s.lat*Math.PI/180),P=D.prot_pts;let best=-1,bk=-1,bd=1e9;
+ ix.forEach(k=>{if(D.pi[k]!=null&&D.pi[k]>=0&&D.prot[k]<bd){bd=D.prot[k];best=D.pi[k];bk=k}});
+ for(let i=0;i<P.lon.length;i++){if(P.lat[i]<la0-0.014||P.lat[i]>la1+0.014||P.lon[i]<lo0-0.017||P.lon[i]>lo1+0.017)continue;
+  L.circleMarker([P.lat[i],P.lon[i]],{pane:'rkhi',radius:4,color:'#0b1433',weight:1,fillColor:'#2ee6d6',fillOpacity:1}).bindTooltip(RKT.ptype[P.t[i]]||'',{sticky:true}).addTo(rkHi);ext(P.lat[i]<la0-0.005||P.lat[i]>la1+0.005||P.lon[i]<lo0-0.006||P.lon[i]>lo1+0.006?null:P.lat[i],P.lon[i])}
+ let nearMsg=RKT.hiNone;
+ if(best>=0&&bd<=1500){const pl=[P.lat[best],P.lon[best]],nl=[D.lat[bk],D.lon[bk]];nearMsg=RKT.nearTxt(RKT.ptype[P.t[best]]||'',Math.round(bd));
+  L.polyline([nl,pl],{pane:'rkhi',color:'#2ee6d6',weight:2.5,dashArray:'6 5'}).bindTooltip(nearMsg,{sticky:true}).addTo(rkHi);
+  L.circleMarker(pl,{pane:'rkhi',radius:9,color:'#ffffff',weight:3,fillColor:'#2ee6d6',fillOpacity:1}).bindTooltip(nearMsg,{permanent:true,direction:'top',offset:[0,-8]}).addTo(rkHi);ext(pl[0],pl[1])}
+ /* dashed box around the stretch */
+ const pad=0.0012,bb=[[la0-pad,lo0-pad/cl],[la1+pad,lo1+pad/cl]];
+ L.rectangle(bb,{pane:'rkhi',color:'#ffffff',weight:2.5,dashArray:'9 7',fill:false,interactive:false}).addTo(rkHi);
+ L.rectangle(bb,{pane:'rkhi',color:'#0b1433',weight:5,opacity:.35,fill:false,interactive:false}).addTo(rkHi);
+ s._near=nearMsg;drawLegend();return bb}
+function rkOpen(s,fly){const bb=rkHighlight(s);if(!map.hasLayer(rkThreat))rkThreat.addTo(map);
+ if(fly)map.flyToBounds(bb,{maxZoom:17,padding:[50,50],duration:1});
+ L.popup({autoPan:!fly}).setLatLng([s.lat,s.lon]).setContent(`<div style="width:300px;max-width:78vw">${rkStretchHtml(s)}<div class="why" style="font-size:12px;margin-top:4px">${esc(s._near)}</div></div>`).openOn(map)}
+
+function renderRk(){if(!RK)return;if(!map.getPane('rkhi'))map.createPane('rkhi').style.zIndex=450;rkState.clearLayers();rkThreat.clearLayers();const D=RKD;
+ for(let i=0;i<D.n;i+=2){const S=D[RK.s2?'s2':'dea'];if(S.rate[i]==null)continue;L.circleMarker([D.lat[i],D.lon[i]],{bubblingMouseEvents:false,radius:3.5,weight:0,fillColor:RKS[RK.R.st[i]],fillOpacity:.9}).bindPopup(()=>`<div style="width:280px;max-width:78vw">${rkNodeHtml(rkNode(i))}</div>`).addTo(rkState)}
  const f=$('#rkF').value,ord=RK.stretches.map((s,i)=>i).filter(i=>f==='all'||RK.stretches[i].cls<=+f);
- RK.stretches.forEach((s,i)=>{const seg=RK.N.filter(n=>n.cls>0&&Math.abs(n.lat-s.lat)<0.03&&Math.abs(n.lon-s.lon)<0.03&&n.lon>=Math.min(s.a[0],s.b[0])-1e-4&&n.lon<=Math.max(s.a[0],s.b[0])+1e-4);
-  const ll=seg.length>1?seg.map(n=>[n.lat,n.lon]):[[s.a[1],s.a[0]],[s.b[1],s.b[0]]];
-  L.polyline(ll,{color:'#0b1433',weight:11,opacity:.8}).addTo(rkThreat);L.polyline(ll,{color:RKC[s.cls],weight:7,opacity:1}).bindPopup(()=>`<div style="width:300px;max-width:78vw">${rkStretchHtml(s)}</div>`).addTo(rkThreat)});
+ RK.stretches.forEach(s=>{const ll=[];for(let k=s.i0;k<=s.i1;k++)ll.push([D.lat[k],D.lon[k]]);
+  L.polyline(ll,{pane:'rkhi',color:'#0b1433',weight:11,opacity:.8}).addTo(rkThreat);L.polyline(ll,{pane:'rkhi',color:RKC[s.cls],weight:7,opacity:1}).on('click',e=>{L.DomEvent.stopPropagation(e);rkOpen(s,false)}).addTo(rkThreat)});
  $('#rkList').innerHTML=ord.length?ord.slice(0,80).map(i=>`<li tabindex="0" data-i="${i}">${rkStretchHtml(RK.stretches[i],false)}</li>`).join(''):`<li>${esc(RKT.noneSt)}</li>`;drawLegend()}
-const rkGo=e=>{if(e.target.closest('[data-tip]'))return;const li=e.target.closest('li[data-i]');if(!li)return;const s=RK.stretches[+li.dataset.i];if(!map.hasLayer(rkThreat))rkThreat.addTo(map);
- map.flyToBounds([[Math.min(s.a[1],s.b[1]),Math.min(s.a[0],s.b[0])],[Math.max(s.a[1],s.b[1]),Math.max(s.a[0],s.b[0])]],{maxZoom:16,padding:[60,60],duration:1});
- L.popup().setLatLng([s.lat,s.lon]).setContent(`<div style="width:300px;max-width:78vw">${rkStretchHtml(s)}</div>`).openOn(map)};
+const rkGo=e=>{if(e.target.closest('[data-tip]'))return;const li=e.target.closest('li[data-i]');if(!li)return;rkOpen(RK.stretches[+li.dataset.i],true)};
 $('#rkList').addEventListener('click',rkGo);$('#rkList').addEventListener('keydown',e=>{if(e.key==='Enter')rkGo(e)});$('#rkF').addEventListener('change',renderRk);
 
 /* ---------- map legend + click-to-query DE Africa rates ---------- */
@@ -996,6 +1111,7 @@ function drawLegend(){const thr=+$('#thr').value;let h='';
  if(map.hasLayer(rcWMS))h+=`<b>${S2.rcT}</b>`+S2.rcCls.map(([c,t])=>`<div><i style="background:${c}"></i>${t}</div>`).join('')+`<div style="color:#a7b1d6">${map.getZoom()>=10?S2.rcHi:DEAT.rcZoom}</div>`;
  if(map.hasLayer(shWMS))h+=`<b>${S2.shT}</b><div dir="ltr"><div style="height:9px;width:190px;border-radius:3px;background:linear-gradient(to right,${YC.join(',')})"></div><div style="display:flex;justify-content:space-between;width:190px"><span>2000</span><span>2025</span></div></div><div style="color:#a7b1d6;max-width:230px">${DEAT.src(DEA_DATE)}</div>`;
  if(map.hasLayer(dyLayer))h+=`<b>${DYT.layer}</b>`+[['#e8452c','≤ −1'],['#f39a3b','−1…−0.3'],['#e9ecf5','±0.3'],['#4fc1c6','0.3…1'],['#2f7de1','≥ 1']].map(([c,t])=>`<div><i style="background:${c}"></i><span dir="ltr">${t}</span> ${dyMode.startsWith('f')?DYT.mday:dyMode==='win'?DYT.mwin:DYT.myr}</div>`).join('');
+ if(typeof rkHi!=='undefined'&&rkHi.getLayers().length)h+=`<b>${RKT.hiBox}</b><div><i style="border:2px dashed #fff;background:transparent;height:8px"></i>${RKT.hiBox}</div><div><i style="background:#ff8a3d;height:3px;border:0"></i>${RKT.hiFront}</div><div><i style="background:#f4d58d;opacity:.7;border:0;height:10px"></i>${RKT.hiBeach}</div><div><span style="color:#2ee6d6">●</span> ${RKT.hiProt}</div><div><span style="color:#2ee6d6;font-size:16px">◉</span> ${RKT.hiNear}</div>`;
  if(typeof s2Line!=='undefined'&&map.hasLayer(s2Line))h+=`<b>${RKT.s2Lay}</b><div><i style="background:#ff4fd8;height:3px;border:0"></i>Sentinel-2 · MNDWI = 0</div>`+(map.getZoom()<11?`<div style="color:#a7b1d6">${RKT.s2Zoom}</div>`:'');
  if(typeof rkThreat!=='undefined'&&map.hasLayer(rkThreat))h+=`<b>${RKT.layT}</b>`+[1,2,3,4].map(v=>`<div><i style="background:${RKC[v]}"></i>${RKT.cl[v]}</div>`).join('');
  if(typeof rkState!=='undefined'&&map.hasLayer(rkState))h+=`<b>${RKT.layS}</b>`+[1,2,3,4,0].map(v=>`<div><i style="background:${RKS[v]}"></i>${RKT.st[v]}</div>`).join('');
