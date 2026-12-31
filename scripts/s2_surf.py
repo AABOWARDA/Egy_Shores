@@ -6,10 +6,10 @@ water again and again, while breaking on a moving sand bar shifts and sun glint 
   * all Sentinel-2 L2A scenes 2025-2026 with scene cloud < 40 % (Earth Search, sentinel-2-c1-l2a)
   * per scene, valid = SCL not no-data / saturated / cloud shadow / cloud / cirrus / snow; scenes whose median NIR over
     the sea is above 0.04 (sun glint, haze) are skipped
-  * white water = NIR (B08) > 0.12, blue (B02) > 0.15 and NIR/green > 0.6: foam is bright and spectrally flat, while
+  * white water = NIR (B08) > 0.10, blue (B02) > 0.12 and NIR/green > 0.55: foam is bright and spectrally flat, while
     clear, turbid or shallow-bottom water drops sharply into the NIR
   * frequency = white-water scenes / valid scenes, on a 10 m grid, only seaward of the DE Africa shoreline (20-1200 m)
-  * persistent breaking = frequency >= 0.3 with >= 20 valid scenes; connected features whose skeleton is >= 80 m long,
+  * persistent breaking = frequency >= 0.25 with >= 20 valid scenes; connected features whose skeleton is >= 80 m long,
     mean width <= 80 m (lines, not patches) and mean offshore distance 40-900 m are kept
 Output: data/s2/surf_<lon0>_<lon1>.npz (feature points every ~10 m: lon, lat, feature id, offshore distance, frequency)
         and data/s2/surf_lines_<..>.json; `merge` joins them into data/s2/surf.npz and data/s2/surf_lines.json
@@ -23,8 +23,8 @@ import dynamics as dyn  # noqa: E402
 import s2_shoreline as s2s  # noqa: E402
 
 YEARS = (2025, 2026)
-FOAM_NIR = float(os.environ.get("SURF_NIR", 0.12)); FOAM_BLUE = float(os.environ.get("SURF_BLUE", 0.15))
-FOAM_FLAT = float(os.environ.get("SURF_FLAT", 0.6)); FREQ = float(os.environ.get("SURF_FREQ", 0.3))
+FOAM_NIR = float(os.environ.get("SURF_NIR", 0.10)); FOAM_BLUE = float(os.environ.get("SURF_BLUE", 0.12))
+FOAM_FLAT = float(os.environ.get("SURF_FLAT", 0.55)); FREQ = float(os.environ.get("SURF_FREQ", 0.25))
 MINVALID, GLINT, MAXW = 20, float(os.environ.get("SURF_GLINT", 0.04)), 80.0
 OUT = "data/s2"
 
