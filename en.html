@@ -131,9 +131,8 @@ button.dmd.on{outline:2px solid var(--yel)}
 <aside>
   <div class="tabs" role="tablist">
     <button role="tab" id="t-met" aria-selected="true">Met-ocean</button>
-    <button role="tab" id="t-hot" aria-selected="false">Erosion</button>
-    <button role="tab" id="t-dm" aria-selected="false">Damage</button>
-    <button role="tab" id="t-img" aria-selected="false">Image</button>
+    <button role="tab" id="t-dm" aria-selected="false">Early warning</button>
+    <button role="tab" id="t-img" aria-selected="false">Satellite imagery</button>
     <button role="tab" id="t-nw" aria-selected="false">Nawat &amp; news</button>
     <button role="tab" id="t-src" aria-selected="false">Sources</button>
   </div>
@@ -169,7 +168,7 @@ button.dmd.on{outline:2px solid var(--yel)}
   </section>
 
   <section class="panel" id="p-dm">
-    <h2 style="font-size:20px">Expected coastal damage</h2>
+    <h2 style="font-size:20px">Early warning: expected coastal damage over the next 7 days</h2>
     <p class="note" style="margin-top:4px">A relative index for each 1 km segment (<span id="dmSegN">…</span> segments) for each of the next 7 days = sea severity × what is on the shore × how fragile the segment is. Pick a day; nawa days are marked ◆.</p>
     <div class="dmdays" id="dmDays"></div>
     <div class="big4" id="dmCnt"></div>
@@ -187,7 +186,7 @@ button.dmd.on{outline:2px solid var(--yel)}
     </details>
   </section>
   <section class="panel" id="p-img">
-    <h2 style="font-size:20px">Latest clear image and shorelines</h2>
+    <h2 style="font-size:20px">Satellite imagery: latest clear image and shorelines</h2>
     <div class="row"><button id="go">Load latest Sentinel-2 at map centre</button></div>
     <div class="row"><label for="maxc">Max cloud over area</label><select id="maxc"><option>5</option><option selected>10</option><option>20</option><option>40</option></select><label>%</label></div>
     <div class="status" id="ist">Zoom to a stretch of coast (or pick a hotspot), then load.</div>
@@ -312,7 +311,7 @@ L.control.scale({imperial:false}).addTo(map);
 const zc=()=>map.getContainer().classList.toggle('zlo',map.getZoom()<8);map.on('zoomend',zc);zc();
 
 /* ---------- tabs ---------- */
-const tabs=['met','hot','dm','img','nw','src'];
+const tabs=['met','dm','img','nw','src'];
 function tab(k){if(k==='dm'&&!map.hasLayer(dmLayer))dmLayer.addTo(map);for(const t of tabs){$('#t-'+t).setAttribute('aria-selected',t===k);$('#p-'+t).classList.toggle('on',t===k)}if(k==='met')drawChart()}
 for(const t of tabs)$('#t-'+t).addEventListener('click',()=>tab(t));
 

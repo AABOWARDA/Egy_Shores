@@ -134,9 +134,8 @@ button.dmd.on{outline:2px solid var(--yel)}
 <aside>
   <div class="tabs" role="tablist">
     <button role="tab" id="t-met" aria-selected="true">الأرصاد</button>
-    <button role="tab" id="t-hot" aria-selected="false">النحر</button>
-    <button role="tab" id="t-dm" aria-selected="false">الأضرار</button>
-    <button role="tab" id="t-img" aria-selected="false">الصورة</button>
+    <button role="tab" id="t-dm" aria-selected="false">الإنذار المبكر</button>
+    <button role="tab" id="t-img" aria-selected="false">صور الأقمار الصناعية</button>
     <button role="tab" id="t-nw" aria-selected="false">النوات والأخبار</button>
     <button role="tab" id="t-src" aria-selected="false">المصادر</button>
   </div>
@@ -172,7 +171,7 @@ button.dmd.on{outline:2px solid var(--yel)}
   </section>
 
   <section class="panel" id="p-dm">
-    <h2 style="font-size:20px">الأضرار المتوقعة على الساحل</h2>
+    <h2 style="font-size:20px">الإنذار المبكر: الأضرار المتوقعة على الساحل خلال 7 أيام</h2>
     <p class="note" style="margin-top:4px">مؤشر نسبي لكل قطاع طوله 1 كم (<span id="dmSegN" class="n">…</span> قطاعًا) لكل يوم من الأيام السبعة القادمة = شدة البحر × ما على الشاطئ × هشاشة القطاع. اختر اليوم؛ أيام النوات معلّمة بـ ◆.</p>
     <div class="dmdays" id="dmDays"></div>
     <div class="big4" id="dmCnt"></div>
@@ -190,7 +189,7 @@ button.dmd.on{outline:2px solid var(--yel)}
     </details>
   </section>
   <section class="panel" id="p-img">
-    <h2 style="font-size:20px">أحدث صورة صافية وخطوط الشاطئ</h2>
+    <h2 style="font-size:20px">صور الأقمار الصناعية: أحدث صورة صافية وخطوط الشاطئ</h2>
     <div class="row"><button id="go">تحميل أحدث صورة سنتينل-2 لمنتصف الخريطة</button></div>
     <div class="row"><label for="maxc">أقصى نسبة سحب فوق المنطقة</label><select id="maxc"><option>5</option><option selected>10</option><option>20</option><option>40</option></select><label>%</label></div>
     <div class="status" id="ist">قرّب الخريطة على جزء من الساحل (أو اختر بؤرة نحر) ثم اضغط تحميل.</div>
@@ -319,7 +318,7 @@ L.control.scale({imperial:false}).addTo(map);
 const zc=()=>map.getContainer().classList.toggle('zlo',map.getZoom()<8);map.on('zoomend',zc);zc();
 
 /* ---------- tabs ---------- */
-const tabs=['met','hot','dm','img','nw','src'];
+const tabs=['met','dm','img','nw','src'];
 function tab(k){if(k==='dm'&&!map.hasLayer(dmLayer))dmLayer.addTo(map);for(const t of tabs){$('#t-'+t).setAttribute('aria-selected',t===k);$('#p-'+t).classList.toggle('on',t===k)}if(k==='met')drawChart()}
 for(const t of tabs)$('#t-'+t).addEventListener('click',()=>tab(t));
 
