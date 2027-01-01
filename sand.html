@@ -45,6 +45,15 @@ select{background:var(--navy2);border:1px solid var(--line);border-radius:8px;pa
 .rkcrit select{padding:3px 5px;border-radius:6px;border:1px solid #4a5a9a;background:#0b1433;color:#eef1fb;font:inherit;max-width:100%}
 .rkcrit details summary{cursor:pointer;font-size:13px;margin-top:6px}
 .rkcrit .chg{color:#f39a3b}
+.tlw{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+.tlw h3{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:15px;margin:0 0 4px}
+.tlw select{padding:3px 5px;border-radius:6px;border:1px solid #4a5a9a;background:#0b1433;color:#eef1fb;font:inherit;font-size:12px}
+.tl{display:flex;align-items:flex-end;gap:3px;overflow-x:auto;padding:10px 2px 6px;direction:ltr;scrollbar-width:thin}
+.tl button{flex:0 0 auto;width:12px;height:30px;border-radius:3px;border:0;padding:0;cursor:pointer;opacity:.8}
+.tl button:hover{opacity:1}
+.tl button.on{outline:2px solid #fff;outline-offset:2px;opacity:1;height:38px}
+.tl .tlm{flex:0 0 auto;font-size:11px;color:var(--mute);padding:0 4px 0 6px;align-self:center;border-left:1px solid var(--line);white-space:nowrap}
+.tlnav{display:flex;align-items:center;gap:8px;font-size:13px}.tlnav button{padding:4px 10px}.tlnav span{flex:1;text-align:center}
 </style>
 </head>
 <body>
@@ -269,6 +278,14 @@ button.dmd.on{outline:2px solid var(--yel)}
     <div class="row"><label for="maxc">أقصى نسبة سحب فوق المنطقة</label><select id="maxc"><option>5</option><option selected>10</option><option>20</option><option>40</option></select><label>%</label></div>
     <div class="status" id="ist">قرّب الخريطة على جزء من الساحل (أو اختر بؤرة نحر) ثم اضغط تحميل.</div>
     <dl class="kv" id="scene"></dl>
+    <div class="tlw" id="tlBox" style="display:none">
+     <h3>الخط الزمني لصور سنتينل-2 <select id="tlY"></select></h3>
+     <div class="tlnav"><button type="button" id="tlPrev">‹ الأقدم</button><span id="tlLbl"></span><button type="button" id="tlNext">الأحدث ›</button></div>
+     <div class="tl" id="tl"></div>
+     <label class="chk"><input type="checkbox" id="tlCl" checked>إخفاء الصور التي يزيد سحابها عن 40%</label>
+     <p class="note" id="tlN" style="margin:2px 0"></p>
+     <p class="note" style="margin:2px 0">كل شريط صورة التقطها القمر فوق هذه المنطقة، مرتبة من الأقدم (يسار) للأحدث (يمين). اللون حسب نسبة السحب في المشهد كاملًا: فيروزي أقل من 10%، أصفر 10–40%، رمادي أكثر من 40%. اضغط على أي شريط لعرض صورته.</p>
+    </div>
     <div class="row"><label for="bg">العرض</label><select id="bg"><option value="rgb">سنتينل-2 بالألوان الطبيعية</option><option value="ndwi">سنتينل-2 مؤشر NDWI</option><option value="esri">الصورة عالية الدقة (Esri) فقط</option></select></div>
     <div class="row" style="display:block"><label for="op">شفافية صورة سنتينل-2</label><input type="range" id="op" min="0" max="1" step="0.05" value="1" dir="ltr"></div>
     <label class="chk"><input type="checkbox" id="cNd" checked>خط الماء من NDWI (هذه الصورة)</label>
@@ -1185,6 +1202,23 @@ async function read(asset,box){const im=await img(asset.href);const g=win(im,box
 function boxFor(epsg,lat,lon,half){const P=proj4(zoneDef(epsg));const[x,y]=P.forward([lon,lat]);return{x0:x-half,x1:x+half,y0:y-half,y1:y+half}}
 function envOf(epsg,b){const P=proj4(zoneDef(epsg));const pts=[[b.x0,b.y0],[b.x1,b.y0],[b.x0,b.y1],[b.x1,b.y1]].map(p=>P.inverse(p));const lo=pts.map(p=>p[0]),la=pts.map(p=>p[1]);return[Math.min(...lo),Math.min(...la),Math.max(...lo),Math.max(...la)]}
 
+async function showScene(pick,lat,lon,list){const half=6000;
+  ist(`جارٍ قراءة نطاقات صورة ${pick.date.slice(0,10)} (الألوان الطبيعية، الأخضر، تحت الأحمر القريب)…`);
+  const b=boxFor(pick.epsg,lat,lon,half);
+  if(pick.local==null){try{const sc=await read(pick.a.scl,b),v=sc.bands[0];let z=0,cl=0;for(const x of v){if(x===0)z++;else if(x===3||x===8||x===9||x===10)cl++}pick.local=cl/Math.max(1,v.length-z)}catch(e){pick.local=NaN}}
+  const[t,g,n]=await Promise.all([read(pick.a.tci,b),read(pick.a.g,b),read(pick.a.n,b)]);
+  const ep=t.epsgImg&&t.epsgImg>32600&&t.epsgImg<32800?t.epsgImg:pick.epsg;
+  Object.assign(S,{c:pick,def:zoneDef(ep),env:envOf(ep,b),t,g,n,lat,lon,list});
+  const L2=g.cols*g.rows,nd=new Float32Array(L2),G=g.bands[0],N=n.bands[0];
+  /* Baseline 04.00+ files may carry a +1000 DN offset, but mirrored COGs often have it removed while metadata still says otherwise.
+     Detect it from the pixels: with the offset, no valid NIR value over the sea can fall below 1000. */
+  let mn=65535;for(let i=0;i<L2;i++){const v=N[i];if(v&&v<mn)mn=v}const off=mn>=1000?1000:0;
+  for(let i=0;i<L2;i++){if(G[i]===0||N[i]===0){nd[i]=NaN;continue}const gg=G[i]-off,nn=N[i]-off;nd[i]=gg+nn>0?(gg-nn)/(gg+nn):NaN}
+  pick.off=off;
+  S.nd=nd;
+  $('#scene').innerHTML=`<dt>التاريخ</dt><dd><b>${esc(new Date(pick.date).toLocaleString('ar-EG-u-nu-latn',{dateStyle:'long',timeStyle:'short',timeZone:'Africa/Cairo'}))}</b> بتوقيت القاهرة</dd><dt>المصدر</dt><dd>${esc(pick.src)} · المربع <span class="n">${esc(pick.tile||'–')}</span></dd><dt>السحب</dt><dd><span class="n">${(Number.isFinite(pick.local)?(pick.local*100).toFixed(1):'–')}%</span> فوق المنطقة${pick.cc!=null?' · <span class="n">'+pick.cc.toFixed(1)+'%</span> للمشهد كاملًا':''}</dd><dt>المساحة</dt><dd>12 × 12 كم بدقة 10 م</dd>`;
+  if(map.hasLayer(shWMS))map.removeLayer(shWMS);
+  await loadVectors();cmpClear(true);drawImage();cmpFill();tlMark()}
 async function loadImage(lat,lon){if(busy)return;busy=true;$('#go').disabled=true;const half=6000;
  try{tab('img');aoiLayer.clearLayers();$('#scene').innerHTML='';
   const zone=Math.floor((lon+180)/6)+1,ep0=32600+zone;const env0=envOf(ep0,boxFor(ep0,lat,lon,half+600));
@@ -1197,24 +1231,39 @@ async function loadImage(lat,lon){if(busy)return;busy=true;$('#go').disabled=tru
     const n=v.length,cf=cl/Math.max(1,n-nd);c.local=cf;if(nd/n>0.15)continue;if(!best||cf<best.local)best=c;if(cf<=maxc){pick=c;break}}
    catch(e){console.warn('skip',c.src,c.id,e)}}
   if(!pick)pick=best;if(!pick){ist('تعذرت قراءة أي صورة مرشحة. '+errs.join('؛ '));return}
-  ist(`جارٍ قراءة نطاقات صورة ${pick.date.slice(0,10)} (الألوان الطبيعية، الأخضر، تحت الأحمر القريب)…`);
-  const b=boxFor(pick.epsg,lat,lon,half);
-  const[t,g,n]=await Promise.all([read(pick.a.tci,b),read(pick.a.g,b),read(pick.a.n,b)]);
-  const ep=t.epsgImg&&t.epsgImg>32600&&t.epsgImg<32800?t.epsgImg:pick.epsg;
-  Object.assign(S,{c:pick,def:zoneDef(ep),env:envOf(ep,b),t,g,n,lat,lon,list});
-  const L2=g.cols*g.rows,nd=new Float32Array(L2),G=g.bands[0],N=n.bands[0];
-  /* Baseline 04.00+ files may carry a +1000 DN offset, but mirrored COGs often have it removed while metadata still says otherwise.
-     Detect it from the pixels: with the offset, no valid NIR value over the sea can fall below 1000. */
-  let mn=65535;for(let i=0;i<L2;i++){const v=N[i];if(v&&v<mn)mn=v}const off=mn>=1000?1000:0;
-  for(let i=0;i<L2;i++){if(G[i]===0||N[i]===0){nd[i]=NaN;continue}const gg=G[i]-off,nn=N[i]-off;nd[i]=gg+nn>0?(gg-nn)/(gg+nn):NaN}
-  pick.off=off;
-  S.nd=nd;
-  $('#scene').innerHTML=`<dt>التاريخ</dt><dd><b>${esc(new Date(pick.date).toLocaleString('ar-EG-u-nu-latn',{dateStyle:'long',timeStyle:'short',timeZone:'Africa/Cairo'}))}</b> بتوقيت القاهرة</dd><dt>المصدر</dt><dd>${esc(pick.src)} · المربع <span class="n">${esc(pick.tile||'–')}</span></dd><dt>السحب</dt><dd><span class="n">${(pick.local*100).toFixed(1)}%</span> فوق المنطقة${pick.cc!=null?' · <span class="n">'+pick.cc.toFixed(1)+'%</span> للمشهد كاملًا':''}</dd><dt>المساحة</dt><dd>12 × 12 كم بدقة 10 م</dd>`;
+  await showScene(pick,lat,lon,list);
   ist(pick.local<=maxc?`تم العثور على أحدث صورة صافية (فُحصت ${tried}).`:`لا توجد صورة بسحب أقل من ${$('#maxc').value}% بين آخر ${list.length} التقاطات؛ تُعرض الأقل سحبًا.`);
-  if(map.hasLayer(shWMS))map.removeLayer(shWMS);/* all-years WMS lines clutter the close-up; re-enable from the layer menu */
-  await loadVectors();cmpClear(true);drawImage();cmpFill()}
+  tlLoad(envOf(ep0,boxFor(ep0,lat,lon,3600)))}
  catch(e){console.error(e);ist('فشل التحميل: '+e.message)}
  finally{busy=false;$('#go').disabled=false}}
+const TLT={none:"لا توجد صور في هذه الفترة.",fail:"تعذر تحميل قائمة الصور: ",searching:"جارٍ البحث عن كل صور سنتينل-2 المتاحة لهذه المنطقة…",last:"آخر 12 شهرًا",count:(n,m)=>`${n} صورة متاحة${m?` (مخفي منها ${m} غائمة)`:''}`,sel:(c)=>`${new Date(c.date).toLocaleDateString('ar-EG-u-nu-latn',{day:'numeric',month:'long',year:'numeric',timeZone:'Africa/Cairo'})} · سحب المشهد ${c.cc==null?'–':c.cc.toFixed(0)+'%'}`,title:(c)=>`${c.date.slice(0,10)} · سحب ${c.cc==null?'–':c.cc.toFixed(0)+'%'}`,mon:m=>new Date(m+'-15').toLocaleDateString('ar-EG-u-nu-latn',{month:'short',year:'2-digit'}),shown:(c)=>`تُعرض صورة ${c.date.slice(0,10)} · السحب فوق المنطقة ${Number.isFinite(c.local)?(c.local*100).toFixed(1)+'%':'–'}`};
+let TL=[],tlSel=null,tlCore=null;
+(()=>{const y=new Date().getUTCFullYear();$('#tlY').innerHTML=`<option value="last">${esc(TLT.last)}</option>`+Array.from({length:y-2016},(_,i)=>y-i).map(v=>`<option>${v}</option>`).join('')})();
+async function tlSearch(core,y){const now=new Date();let dt;if(y==='last'){const a=new Date(now);a.setUTCFullYear(a.getUTCFullYear()-1);dt=a.toISOString().slice(0,19)+'Z/'+now.toISOString().slice(0,19)+'Z'}else dt=`${y}-01-01T00:00:00Z/${y}-12-31T23:59:59Z`;
+ let body={collections:['sentinel-2-l2a'],bbox:core,datetime:dt,limit:100,sortby:[{field:'properties.datetime',direction:'desc'}]},url=ES_STAC,method='POST',out=[];
+ for(let p=0;p<6&&url;p++){const j=method==='POST'?await getJSON(url,25000,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}):await getJSON(url,25000);
+  for(const f of j.features||[]){const n=norm(f,'Earth Search');if(n)out.push(n)}
+  const nx=(j.links||[]).find(l=>l.rel==='next');if(!nx||!(j.features||[]).length)break;url=nx.href;method=(nx.method||'GET').toUpperCase();if(method==='POST')body=nx.merge?{...body,...(nx.body||{})}:(nx.body||body)}
+ const inside=c=>c.bbox&&c.bbox[0]<=core[0]&&c.bbox[1]<=core[1]&&c.bbox[2]>=core[2]&&c.bbox[3]>=core[3],day=new Map(),pref=S.c&&S.c.tile;
+ for(const c of out.filter(c=>c.epsg&&inside(c))){const k=c.date.slice(0,10),o=day.get(k);if(!o||(pref&&c.tile===pref&&o.tile!==pref))day.set(k,c)}
+ return[...day.values()].sort((a,b)=>a.date.localeCompare(b.date))}
+async function tlLoad(core){if(core)tlCore=core;if(!tlCore)return;$('#tlBox').style.display='';$('#tl').innerHTML='';$('#tlN').textContent=TLT.searching;
+ try{TL=await tlSearch(tlCore,$('#tlY').value);tlMark()}catch(e){console.warn(e);$('#tlN').textContent=TLT.fail+e.message}}
+function tlVisible(){const hide=$('#tlCl').checked;return TL.filter(c=>!hide||c.cc==null||c.cc<=40||c===tlSel)}
+function tlMark(){if(S.c){tlSel=TL.find(c=>c.id===S.c.id)||TL.find(c=>c.date.slice(0,10)===S.c.date.slice(0,10))||null}tlRender()}
+function tlRender(){const V=tlVisible();let h='',lm='';
+ for(const c of V){const m=c.date.slice(0,7);if(m!==lm){h+=`<span class="tlm">${esc(TLT.mon(m))}</span>`;lm=m}
+  const col=c.cc==null?'#8a93b8':c.cc<10?'#4fc1c6':c.cc<=40?'#f7e463':'#6b7396';h+=`<button type="button" class="${c===tlSel?'on':''}" data-k="${esc(c.id)}" style="background:${col}" title="${esc(TLT.title(c))}" aria-label="${esc(TLT.title(c))}"></button>`}
+ $('#tl').innerHTML=h||`<span class="note">${esc(TLT.none)}</span>`;$('#tlN').textContent=TL.length?TLT.count(TL.length,TL.length-V.length):'';
+ $('#tlLbl').textContent=tlSel?TLT.sel(tlSel):'';const on=$('#tl .on');if(on)on.scrollIntoView({block:'nearest',inline:'center'});else $('#tl').scrollLeft=$('#tl').scrollWidth;
+ const k=V.indexOf(tlSel);$('#tlPrev').disabled=k<=0;$('#tlNext').disabled=k<0||k>=V.length-1}
+async function tlShow(c){if(!c||busy||!S.lat)return;busy=true;$('#go').disabled=true;
+ try{tlSel=c;tlRender();await showScene(c,S.lat,S.lon,TL.slice().reverse());ist(TLT.shown(c))}catch(e){console.error(e);ist(TLT.fail+e.message)}finally{busy=false;$('#go').disabled=false}}
+$('#tl').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(b)tlShow(TL.find(c=>c.id===b.dataset.k))});
+const tlStep=d=>{const V=tlVisible(),k=V.indexOf(tlSel);if(k>=0&&V[k+d])tlShow(V[k+d])};
+$('#tlPrev').addEventListener('click',()=>tlStep(-1));$('#tlNext').addEventListener('click',()=>tlStep(1));
+$('#tl').addEventListener('keydown',e=>{if(e.key==='ArrowLeft'){e.preventDefault();tlStep(-1)}else if(e.key==='ArrowRight'){e.preventDefault();tlStep(1)}});
+$('#tlCl').addEventListener('change',tlRender);$('#tlY').addEventListener('change',()=>tlLoad());
 $('#go').addEventListener('click',()=>{if(map.getZoom()<12){ist('قرّب الخريطة أولًا إلى المستوى 12 أو أكثر على الساحل (نحو 10 كم عرضًا).');return}const c=map.getCenter();loadImage(c.lat,c.lng)});
 
 let s2Ov=null,ndLines=null,shG=null,b00=null,rcG=null,box=null;
