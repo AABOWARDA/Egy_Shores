@@ -142,11 +142,10 @@ button.dmd.on{outline:2px solid var(--yel)}
 <aside>
   <div class="tabs" role="tablist">
     <button role="tab" id="t-met" aria-selected="true">Met-ocean</button>
-    <button role="tab" id="t-hot" aria-selected="false">Erosion</button>
-    <button role="tab" id="t-dm" aria-selected="false">Damage</button>
-    <button role="tab" id="t-dy" aria-selected="false">Sand & structures</button>
-    <button role="tab" id="t-rk" aria-selected="false">Risk (beta)</button>
-    <button role="tab" id="t-img" aria-selected="false">Image</button>
+    <button role="tab" id="t-dm" aria-selected="false">Early warning</button>
+    <button role="tab" id="t-dy" aria-selected="false">Impact of coastal structures</button>
+    <button role="tab" id="t-rk" aria-selected="false">Protection priorities</button>
+    <button role="tab" id="t-img" aria-selected="false">Satellite imagery</button>
     <button role="tab" id="t-nw" aria-selected="false">Nawat &amp; news</button>
     <button role="tab" id="t-src" aria-selected="false">Sources</button>
   </div>
@@ -182,7 +181,7 @@ button.dmd.on{outline:2px solid var(--yel)}
   </section>
 
   <section class="panel" id="p-dm">
-    <h2 style="font-size:20px">Expected coastal damage</h2>
+    <h2 style="font-size:20px">Early warning: expected coastal damage over the next 7 days</h2>
     <p class="note" style="margin-top:4px">A relative index for each 1 km segment (<span id="dmSegN">…</span> segments) for each of the next 7 days = sea severity × what is on the shore × how fragile the segment is. Pick a day; nawa days are marked ◆.</p>
     <div class="dmdays" id="dmDays"></div>
     <div class="big4" id="dmCnt"></div>
@@ -200,7 +199,7 @@ button.dmd.on{outline:2px solid var(--yel)}
     </details>
   </section>
   <section class="panel" id="p-dy">
-    <h2 style="font-size:20px">Longshore sand transport and the effect of structures</h2>
+    <h2 style="font-size:20px">Impact of coastal structures on sand transport</h2>
     <p class="note" id="dyUpd" style="margin-top:4px">Loading…</p>
     <p class="note">Waves arriving at an angle drive a current along the shore that moves sand. Where transport increases in its direction of travel the beach erodes; where it decreases, sand accumulates. Structures that interrupt it trap sand on the updrift side and starve the downdrift side. Arrows show the direction and size of sand transport; dot colour is the shoreline change implied by the transport gradient.</p>
     <div class="row"><label for="dyMode">Period</label><select id="dyMode"><option value="clim">Annual mean 2000–2025</option><option value="win">Winter (Dec–Mar)</option></select></div>
@@ -224,7 +223,7 @@ button.dmd.on{outline:2px solid var(--yel)}
     </details>
   </section>
   <section class="panel" id="p-rk">
-    <h2 style="font-size:20px">Residential frontage actually at risk <span style="font-size:13px;background:#f39a3b;color:#0b1433;border-radius:6px;padding:2px 8px">beta</span></h2>
+    <h2 style="font-size:20px">Protection priorities: residential frontage at risk of erosion <span style="font-size:13px;background:#f39a3b;color:#0b1433;border-radius:6px;padding:2px 8px">beta</span></h2>
     <p class="note" id="rkUpd" style="margin-top:4px">Loading…</p>
     <div class="rkcrit" id="rkCrit">
      <h3>Selection criteria <button type="button" class="mini" id="rkReset">Reset defaults</button></h3>
@@ -262,7 +261,7 @@ button.dmd.on{outline:2px solid var(--yel)}
     </details>
   </section>
   <section class="panel" id="p-img">
-    <h2 style="font-size:20px">Latest clear image and shorelines</h2>
+    <h2 style="font-size:20px">Satellite imagery: latest clear image and shorelines</h2>
     <div class="row"><button id="go">Load latest Sentinel-2 at map centre</button></div>
     <div class="row"><label for="maxc">Max cloud over area</label><select id="maxc"><option>5</option><option selected>10</option><option>20</option><option>40</option></select><label>%</label></div>
     <div class="status" id="ist">Zoom to a stretch of coast (or pick a hotspot), then load.</div>
@@ -387,7 +386,7 @@ L.control.scale({imperial:false}).addTo(map);
 const zc=()=>map.getContainer().classList.toggle('zlo',map.getZoom()<8);map.on('zoomend',zc);zc();
 
 /* ---------- tabs ---------- */
-const tabs=['met','hot','dm','dy','rk','img','nw','src'];
+const tabs=['met','dm','dy','rk','img','nw','src'];
 function tab(k){if(k==='rk'&&typeof rkThreat!=='undefined'&&!map.hasLayer(rkThreat))rkThreat.addTo(map);if(k==='dm'&&!map.hasLayer(dmLayer))dmLayer.addTo(map);if(k==='dy'){if(!map.hasLayer(dyLayer))dyLayer.addTo(map);if(!map.hasLayer(dyStLayer))dyStLayer.addTo(map)}for(const t of tabs){$('#t-'+t).setAttribute('aria-selected',t===k);$('#p-'+t).classList.toggle('on',t===k)}if(k==='met')drawChart()}
 for(const t of tabs)$('#t-'+t).addEventListener('click',()=>tab(t));
 
@@ -513,7 +512,7 @@ function renderNawat(){const t=todayC(),S=season();$('#nwSeason').textContent=`$
  const nx=S.find(n=>n.e>=t);
  if(nx){const c=nawaCheck(nx),[st,col]=stat(nx);
   $('#nwNext').innerHTML=`<div class="nwcard"><span style="color:var(--mute)">${esc(NW.next)}</span><span class="big">${esc(NW.nawa(nx.n))}</span><span class="st" style="background:${col}">${esc(st)}</span><p style="margin:8px 0 4px">${esc(NW.from)} <b>${esc(fmtD(nx.s))}</b> ${esc(NW.to)} <b>${esc(fmtD(nx.e))}</b> (${nx.days} ${esc(NW.d)}) · ${esc(NW.wind)}: ${esc(nx.wind)} · ${esc(nx.ch)}</p><p style="margin:4px 0">${esc(NW.impact(nx.sev))}</p><p style="margin:8px 0 0;padding-top:8px;border-top:1px solid var(--line)"><b>${esc(NW.fcT)}</b> ${c?`<span style="color:${WC[c.lv]}">${esc(T.lv[c.lv])}</span> · ${esc(T.waveUp)} <span class="n">${c.hs.toFixed(1)} ${esc(T.m)}</span>${T.sep}${esc(T.windUp)} <span class="n">${Math.round(c.ws)} ${esc(T.ms)}</span>${T.sep}${esc(T.rainUp)} <span class="n">${c.rn.toFixed(0)} ${esc(T.mmd)}</span>${c.partial?' '+esc(NW.partial):''}`:esc(NW.outside)}</p></div>`}
- $('#nwTable').innerHTML=`<tr><th>${NW.h.join('</th><th>')}</th></tr>`+S.map(n=>{const[st,col]=stat(n);return `<tr style="${n.e<t?'opacity:.55':''}"><td><b>${esc(n.n)}</b></td><td>${esc(fmtD(n.s))}</td><td class="n">${n.days}</td><td>${esc(n.wind)}</td><td>${esc(n.ch)}</td><td><span class="st" style="background:${col}">${esc(st)}</span></td></tr>`}).join('')}
+ $('#nwTable').innerHTML=`<tr><th>${NW.h.join('</th><th>')}</th></tr>`+S.map(n=>{const[st,col]=stat(n);return `<tr style="${n.e<t?'opacity:.55':''}"><td><b>${esc(n.n)}</b></td><td>${esc(fmtD(n.s))}</td><td><span class="n">${n.days}</span></td><td>${esc(n.wind)}</td><td>${esc(n.ch)}</td><td><span class="st" style="background:${col}">${esc(st)}</span></td></tr>`}).join('')}
 const NEWSQ=[['nawa',NW.tags.nawa,'نوة الإسكندرية'],['erosion',NW.tags.erosion,'نحر الشواطئ مصر'],['weather',NW.tags.weather,'الأرصاد أمطار السواحل الشمالية'],['coast',NW.tags.coast,'ارتفاع منسوب سطح البحر مصر'],['en',NW.tags.en,'Egypt coast erosion Alexandria storm']];
 let news=[];
 $('#nwsF').innerHTML=`<option value="">${esc(NW.all)}</option>`+NEWSQ.map(([k,l])=>`<option value="${k}">${esc(l)}</option>`).join('');
@@ -620,7 +619,7 @@ function renderDM(){if(!DM)return;const k=dmDay,days=warn.days;
  const cnt=[0,0,0,0,0];DM.forEach(x=>cnt[x[k].lv]++);
  $('#dmCnt').innerHTML=[4,3,2,1].map(l=>`<div><b style="color:${DMC[l]}">${cnt[l]}</b><span>${esc(DMT.lv[l])}</span></div>`).join('');
  const G=T.sect.map(()=>[0,0,0,0,0]);SEG.forEach((s,i)=>{if(G[s.g])G[s.g][DM[i][k].lv]++});
- $('#dmGov').innerHTML=`<tr><th>${esc(DMT.gov)}</th>${[4,3,2,1].map(l=>`<th style="color:${DMC[l]}">${esc(DMT.lv[l])}</th>`).join('')}</tr>`+T.sect.map(([n],gi)=>`<tr><td>${esc(n)}</td>${[4,3,2,1].map(l=>`<td class="n">${G[gi][l]||'–'}</td>`).join('')}</tr>`).join('');
+ $('#dmGov').innerHTML=`<tr><th>${esc(DMT.gov)}</th>${[4,3,2,1].map(l=>`<th style="color:${DMC[l]};text-align:center">${esc(DMT.lv[l])}</th>`).join('')}</tr>`+T.sect.map(([n],gi)=>`<tr><td>${esc(n)}</td>${[4,3,2,1].map(l=>`<td style="text-align:center"><span class="n">${G[gi][l]||'–'}</span></td>`).join('')}</tr>`).join('');
  const ord=SEG.map((s,i)=>i).filter(i=>DM[i][k].lv>=2).sort((a,b)=>DM[b][k].lv-DM[a][k].lv||DM[b][k].H-DM[a][k].H||SEG[b].b200-SEG[a].b200);
  $('#dmList').innerHTML=ord.length?ord.slice(0,30).map(i=>`<li tabindex="0" data-i="${i}">${dmHtml(i,k,false)}</li>`).join(''):`<li>${esc(DMT.none)}</li>`;
  dmLayer.clearLayers();SEG.forEach((s,i)=>{const x=DM[i][k];L.circleMarker([s.lat,s.lon],{bubblingMouseEvents:false,radius:x.lv>=3?7:x.lv?5:3,weight:x.lv?1:0,color:'#0b1433',fillColor:DMC[x.lv],fillOpacity:x.lv?.95:.45}).bindPopup(()=>`<div style="max-width:300px">${dmHtml(i,dmDay,true)}</div>`).addTo(dmLayer)});
