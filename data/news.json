@@ -1,5 +1,5 @@
 {
-"updated": "2027-01-01T23:29:22.655508+00:00",
+"updated": "2027-01-02T05:54:29.932868+00:00",
 "items": [
 {
 "t": "تتقدم مشروعات حماية الشواطئ بالإسكندرية وتستعيد 4.40 كيلومتر",
@@ -14,13 +14,6 @@
 "s": "جريدة الدستور",
 "d": "2027-01-01T12:20:55+00:00",
 "g": "erosion"
-},
-{
-"t": "متى تبدأ نوة رأس السنة 2027؟.. الموعد والتفاصيل وجدول نوات الشتاء",
-"u": "https://news.google.com/rss/articles/CBMiX0FVX3lxTE9LOWY1MFA0d2pCU2xHWFl1cUpWZXBOLVVEN1Q4SzF1NVY3SGpBTjlTQXVIbGx6czY4MG5IVWlPWEJJWVdKR3MzREJwUU8wS09nejB1eXU1MVFZTUREVC1Z?oc=5",
-"s": "المصري اليوم",
-"d": "2027-01-01T10:45:00+00:00",
-"g": "nawa"
 },
 {
 "t": "بالأرقام.. خريطة تطوير الموارد المائية من الدلتا الجديدة إلى حماية الشواطئ",
@@ -62,13 +55,6 @@
 "u": "https://news.google.com/rss/articles/CBMiX0FVX3lxTFBib3NzRHhSU193ODJKcE5pY3pCR2pKMmRGWWxyUC1KeF9hR3FxRHc1NFRUajJMWFF1blNZYUlvZGk3N0N4cXBxb1JpaUFVV0RVdGQtTkhjNDBsODQ4RldV?oc=5",
 "s": "المصري اليوم",
 "d": "2026-12-31T09:13:00+00:00",
-"g": "erosion"
-},
-{
-"t": "حماية شواطئ الإسكندرية.. 600 متر أعمال جديدة في لوران وموعد الانتهاء",
-"u": "https://news.google.com/rss/articles/CBMi6gFBVV95cUxOaFRqY3ZfWVJrMkhadlpjUVc1Q3ZyMFo1Q1B4akx0RUwzVDUyNG83VFdvWkl6cFRhdU5uY0pRbFNpY0p3d3NqNjE1bU9lVU5fRVQ3dW51ajJYcy1CWWFwR0N3dExxOUZvTEROdWRQT2Itdi1yNXlzUGx1MU04dUFqR0d6ZVlBb0FHZXFSM0lFdDZQUmdHbjE0MlIwZnJybFVlaW5aaGMxNmt0Z0U3ZTMtTHA4bVQ5OGxMdFRXMmcteDBpWWlSWHZFMF9LNkNtWlpzNUpsczJVbDRVQ180cUZoR2RnQ2pUNngzTVE?oc=5",
-"s": "صباح مصر",
-"d": "2026-12-31T03:50:50+00:00",
 "g": "erosion"
 },
 {
@@ -324,6 +310,13 @@
 "g": "nawa"
 },
 {
+"t": "يناير 2027.. 4 نوات شتوية تضرب الإسكندرية وأمطار ورياح لمدة 20 يوما",
+"u": "https://news.google.com/rss/articles/CBMiR0FVX3lxTFBGcWJOdlFzdFktdmRqRXBqLUozS2R2TWtUcUMxY2hSVXVTZWNrY19Telk3U0puampvMjRQYU9Dd1luYnFKc2tV?oc=5",
+"s": "صدى البلد",
+"d": "2026-12-26T11:46:00+00:00",
+"g": "nawa"
+},
+{
 "t": "9 نوات تضرب الإسكندرية خلال الأشهر الأولى من 2027.. تعرف على مواعيدها",
 "u": "https://news.google.com/rss/articles/CBMirgNBVV95cUxOMVpwRXFNS1BkeHhwYWV1YjdvREZUUUtJM05LTXA3MzRUQk8taDRNNVVITWQwUTlQdEV5VU00SE9ndnFoWHk1Ynp6VWdoRFJ2ek9XeXoxZTUzYnJEMnJBTmdoWXFEM3BXeVlMejNJZExEV2VCX0MwMUJ0aG5saXB0YTVXandDSlUtS0JVZWZ1TVRYX18yVE5fVlZjZEltUUZlRkl4Q28xQUZZVWtzbHdDckl4ekpsc2k5WUp1ZzdkRzZrWFRXQ3ltQTlqYlNzeWZ6YzF4c01yNS12Znd0R1I0STdPOS1pQ1F5dUNYRWFSYTVIMHVVMFluMUhRLUF0SnI0S0NKYlNvemRCN0lWelhseUVYRHNEWHFLRDYyRXpNaFZEbGFSRkM3ZDEtd0VVSjh3Y2htS2J1S3Z2MmVZQXRHbHlMMkFWNTRNSWJmSlA5aDNzbmlXN1dCb05URENpWDhkUWlvdExUNFlkdUFUNXBSRmgxa1d2TmFHR3FQSFNSN2Y4VTlTRTg2bGJiTEFXZHlCUGZZR2FuZUlvWkYyMW83NXNrSVViWE1FOXhyOW9R0gGoA0FVX3lxTE1mbVlVamxFeDZVc0ZfRnZYcEV0REFueG0zQ1VUUGljNkJVWUlMMGU1dTQtbGVCN0N6aHplajJzekZzYk94X3hNTF9nS2JYcHVlV3B1WmZMcGlQS2dFa2lidFg5MXBOcjFIZjRkbW9LVmR3cHYxUWtjUHJ3Vk1ET1U5QzZQQ3JNTWdUNWVyT2kzVDdsdUdaYnBDbHBkMXFidERucmpZMGFJcWZDVGhRU2sxRjFoNG1fZ2tNUU1vbDAzaTBZOFpkX3lRN1ZROVdHemhpVWhVdDRBRE5WVzRmeTBIZTJ3NDRUOTR0c0tSWTFBWmdKeTFLb3RRTVVBcHFJU2p2SE9iQ2diX1lPME5nUTVRMGE5aEE3bVctcDR0M2UtMGppTVJZZm5WSmV4TmNLS0dfdHhpRW90MUtWQ1hZTl8xeDJDNlRzWjZaQnBaX3UzV2lTVGsxMlZSNXI0Sk1WYm5fckxiVTQ5ZWU2WFVCam9DVDNrM3lQTXBubmhfVkpOcEItLWlTcmRsdWxrLUI4NldhRmg1WVVVOTRzUnBOVVpPOUFlSWUyTzY?oc=5",
 "s": "اليوم السابع",
@@ -415,6 +408,13 @@
 "g": "erosion"
 },
 {
+"t": "وزير الرى : حماية الشواطئ المصرية الاكثر إحتياجاً بدلتا النيل",
+"u": "https://news.google.com/rss/articles/CBMiXkFVX3lxTE9mYjdXaWJfNVN6U1V3RjhmbUJBZzBTZHhua0NiQXdRYjFsUlZwOVZIeHB0YlRmTTBBOU1BMjR1ZG5ubmk5ZHhlUUNIQnVHWklPT2xTcG5ZdVlYbXQ5RkE?oc=5",
+"s": "أخبار الناس اليوم",
+"d": "2026-12-21T08:00:00+00:00",
+"g": "erosion"
+},
+{
 "t": "وزير الرى: دراسة تفصيلية لحماية المناطق الأكثر تعرضًا للنحر بدلتا النيل",
 "u": "https://news.google.com/rss/articles/CBMinwRBVV95cUxQVDh4dDZneW9RVnpCWmFSZEduTUNvRFk2OGs5a0k3RWRZenM4V1QzZnZBdkpjVE9wU0ZwOGVpZ1VSUnFNc18ySzF3UGNzZHltcTd5RVdWcm03Yjd6eHVnb3lrTWxtWHY3amJ2WnllVkVCaWVBNXd4MHE5ckdXekJLS3lmaWdTa051VnRKaEdWTkRLSE11ekhjWE5DZTNtYXBQYUJGWVd6ZWVVVWNPamh6MDd0R0NFbV9NRE9UV196UHR4R3pQanViTDNKdzh0S29WSllqaWFzSmdnTkhldFhWWlZqRS1oeC1ET09qajY4Qk96dTBTWDVFbFY1WHNXTWNhQVhUdXZ0bmZ3MEJiSS1ZUk5FT0pJRjdOQmkzY1pKaHV0VVVTWkdmTHlUeDFhZXNTeU81Z1Y4Z3FLVzJTNHB2al8waXBJUnA3RWdpeUVrdTljaDFYcmxrdHZlemJ4cFd0bW5wQmZjRkVHUEpyUDJJM0xERURJMUNoaFlnaHM5a09kQnd2RFFHUkhDSlJwbkU4d0dGYzkxUjFJTXNMVnpHT3QtM2pjamxNeEJlNV9Kb2RjMldDeXEyUmtRYjlKMVY1bjE5eXFCWHBJN1lDSGxzQzcwMjQ1YTZXNVpkdnlWYWdrUmFFcWI5UHQ5U3N2R3ZTb3pYOTFQR3pnd2xRb0xyTVBWY1BDMkNnQWNGWnEyRTZKY2tXdDQ3UEwxMXBqVHPSAZoEQVVfeXFMTW5HT1Z1SktWLXBGTU9hakdZN3RBVTdTNnVRb05EYkRhUTItR3NnRTBmQXJFUk02RlNNMzBPR2NsYjR6UlhzbW9MTGZJbUpJajNMLU9QLTd1bnNhQWtJUG56aXExWHN5bEFPRzJuTG92UXlJbWF6YlpyVzkyelJYc2h6RnRNaVhsSjZkbVZJRFFUU296SHJ0U2lsZG0wSGgwQWhBQVNDNW9kckluQUpRMFpyM2x6S0g2STRvLVBYMGQ3ZHFzRnQ0aDNqSDVTSGF6NkhnajY5ZTlkZnFxT3YxQ3RZV29DbFJLc041WFlodWM3SjJ2VHlQcC04azlYM3ctZDNXSjRtMXVDaGhISVEweS16czFxX0V4TFpzWmVKR2JvYk5jZDg1dm5sbVd2S1ZVZ29sTm81b2FXZXZlVE1TVUx6QUhibzBfUDVBQWhEYVpzVFBQb3Awc3dCbDNmdjJac0tXSUN5d2NvMjlzTF9DUlY0WE5uU0FvM3VpMEFVQjFGZlRraTRITnNuU1Q5dFpxbEtWd05WcFBxa3NnUnJfSDVPaWxDLXFsUjRrTHB0WVh6aFRTdUkydzRVbWRTanhVN0NrUzg3Ql9vWUNmT09wazRzY2x3cS1BdXU1TVRqaDByQnJITnZsZW5XN3l2WEtheE85S0RoVjFHS080bENIbUh5aloyY0tZS19ZOWZhVm41NmxZYVAwWVRtQQ?oc=5",
 "s": "اليوم السابع",
@@ -462,6 +462,13 @@
 "s": "المصري اليوم",
 "d": "2026-12-19T08:00:00+00:00",
 "g": "nawa"
+},
+{
+"t": "Miyako | Miyako Island, Okinawa, Japan",
+"u": "https://news.google.com/rss/articles/CBMiUEFVX3lxTE5uT25NWnJhLTZtQVY3WVFfM3dTMG1VVG9Xek0tMUJ2N2VUSWNlMmJYTWQ2U2praGg1Yjdfa1R0bktYZDM5TGIyVkxkVDV0cndM?oc=5",
+"s": "Britannica",
+"d": "2026-12-19T08:00:00+00:00",
+"g": "en"
 },
 {
 "t": "متى تبدأ نوة الفيضة الصغرى 2026؟.. الموعد والتفاصيل وجدول نوات الشتاء بالإسكندرية",
@@ -534,6 +541,13 @@
 "g": "nawa"
 },
 {
+"t": "أمطار «الفيضة» تضرب سواحل الإسكندرية.. ومصدر بالتعليم يوضح مصير الدراسة غدا الخميس",
+"u": "https://news.google.com/rss/articles/CBMiX0FVX3lxTFAwdkI0RHFSYTE5UWl5SUV2cnRSbXBiWHA2M3ExWUxQY25LYnd5Zkh2RV9uanlFUjJuOV91XzJ0anFjcFBVcmcxckpHd1NLWkVRQ2l5VUpaX0stWjhrR0JF?oc=5",
+"s": "المصري اليوم",
+"d": "2026-12-16T08:00:00+00:00",
+"g": "nawa"
+},
+{
 "t": "هيئة حماية الشواطئ تبدأ أعمالًا عاجلة بـ30 مليون جنيه في المعمورة",
 "u": "https://news.google.com/rss/articles/CBMipwFBVV95cUxQaHBLWkh6X1FjcjZWU0pvOEpoaUJvb2ttQXBPWUlSZ29uTXc5TEJmWFFaelQ2NElGU3VPWDJQTEhpVmd5T2hDeFZhaUpERV9tNkFtTmx5MUtVbEFkQVRiNmxJZW5LbjlkWkR2elNyTGMtdzJGc29DU2hRUS1xVXVTQmN2aUlXUEJFQ2FqdnZpQ3hza2Q5TmxpNjY2QWVTOThfUGdkVk5MMA?oc=5",
 "s": "بوابة الشروق",
@@ -544,20 +558,6 @@
 "t": "الأرصاد تحذر من أمطار غزيرة وانخفاض الحرارة.. والصغرى بالقاهرة 8 درجات",
 "u": "https://news.google.com/rss/articles/CBMiQ0FVX3lxTE1NMDlQMlpRc3RxbUtKd1N6Y1NzRlNRejB1dXF4UlBpTF85NzVqX0NWaTF3bkhFOFppV1BVU1RzZkJtWjjSAYMEQVVfeXFMTXA2Z2J6TjlMd1ZzZnNnSVBmdmpxd3c2UnFqaUZYR2FQQkJUUHNVWmdnSUdLR01MN3lDTlp6RjhxRmtTREdDVTAxMkY2dGo1V2N4RlloTHV6ajg1LVNrMGZkZFJZOUlfOV9NRmdQOS1BOEs0b1h5YWVvQV9wZnBaMkIwRHRLVVo5ektMWHMzNFAtZzByalk4TTBuMjBUNmdnU0E2SzVqSFF1S1dHS2Q1MDg1MkJ4UV81TlBUZHVodXBqSjRVZU9KTG1ZUWRESlRyLVVYeGpfOUpveFRnRHV6VXNUNnlwYUZDWXhibDdzYWZMTmRZWUV4cXpsc19hakpPb0hTS1dIOVB3Z3RmSW5lNGNpVjY2UW5WMUZjb2RaYm1BNVRDZ2VON3J5OVlza3hMUnA3aGs4QmFiWk8xVjdJSkhoQUJ0eVowc0JSdzhpcmJmR0ZOMllwQlh1M3c5WFl5Z013LWNQZVBYQ3lWVE94dEQ3c2xzcW4xeGN4dVA5b3BKTW9aMTktd3I5dmQxa1hKVjU4T25rUUhfSEREYmhJYmNmRDNaUk5aeXZtdEFVRENVTlExTzVUeENXbHMxM0YtRkloX1Y2V1VISlR5TVhBWXZKLUVUZ0NpTHZrRVVpQWk1UTc0N0NFeTZsaFJvbGNDNVJ6T1V4WUZMaU9aZjRWQXYyYkU?oc=5",
 "s": "اليوم السابع",
-"d": "2026-12-16T08:00:00+00:00",
-"g": "weather"
-},
-{
-"t": "«الأرصاد الجوية»: أمطار متفاوتة الشدة على السواحل الشمالية غدًا.. وتحسن واستقرار بالأحوال الجوية الجمعة",
-"u": "https://news.google.com/rss/articles/CBMiQ0FVX3lxTE0wUkxheUV0RXBTeGZ6aEtzaTBqS3RlUjVHYTF6MGgxRGw4RlhuWktGWnMxaFl5cWExZDd3TUZCc1V5Q1U?oc=5",
-"s": "جريدة الديار",
-"d": "2026-12-16T08:00:00+00:00",
-"g": "weather"
-},
-{
-"t": "الأرصاد تكشف موعد ذروة المنخفض الجوي: أمطار رعدية مساءً وخريطة المناطق المتأثرة",
-"u": "https://news.google.com/rss/articles/CBMiX0FVX3lxTE9yMmpqd09MSWstMndjTWZnb3dySlpOVUFFOVhCcWNDaG1PTHNUbGhKOUZOTVNIa09rSGZObTlGZ2Ftc0lPdmFtamlqSFV5cXgyUHozQnZTdEpZUmpDNFBr?oc=5",
-"s": "المصري اليوم",
 "d": "2026-12-16T08:00:00+00:00",
 "g": "weather"
 }
